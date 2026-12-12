@@ -5,6 +5,7 @@
     'compress' => null,
     'convert' => null,
     'cropper' => null,
+    'editable' => null,
     'editor' => null,
     'existing' => null,
     'fit' => null,
@@ -56,6 +57,7 @@
         'compress' => $compress,
         'convert' => $convert,
         'cropper' => $cropper,
+        'editable' => $editable,
         'editor' => $editor,
         'existing' => $existing,
         'fit' => $fit,
@@ -389,6 +391,21 @@
             >
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+            </button>
+
+            {{-- Re-crop what is in the box, saved or just picked. --}}
+            <button
+                type="button"
+                class="af-action-btn af-crop-btn"
+                x-show="canCrop"
+                @click.stop="cropCurrent()"
+                aria-label="Crop"
+                title="Crop"
+            >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M6 2v14a2 2 0 0 0 2 2h14" />
+                    <path d="M18 22V8a2 2 0 0 0-2-2H2" />
                 </svg>
             </button>
 

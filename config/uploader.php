@@ -115,6 +115,10 @@ return [
     | ratio accepts '16/9', '4:3', '1', or null for free-form.
     | When lock_ratio is true the ratio buttons are hidden from the editor.
     |
+    | editable shows a Crop button on the picture already in the box, whether
+    | it is saved or was just picked. It reopens the editor on that picture
+    | and uploads the result in its place. null follows enabled.
+    |
     */
 
     'editor' => [
@@ -124,6 +128,7 @@ return [
         'lock_ratio' => false,
         'format' => 'image/webp',
         'ratios' => ['1', '4/3', '3/2', '16/9', 'free'],
+        'editable' => null,
     ],
 
     /*

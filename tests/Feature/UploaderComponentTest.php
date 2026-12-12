@@ -206,6 +206,16 @@ class UploaderComponentTest extends TestCase
     }
 
     #[Test]
+    public function a_saved_picture_can_be_cropped_again(): void
+    {
+        $html = $this->render('<x-af-uploader wire:model="photo" editable existing="/storage/photo.jpg" />');
+
+        $this->assertStringContainsString('"editable":true', $this->config($html));
+        $this->assertStringContainsString('af-crop-btn', $html);
+        $this->assertStringContainsString('cropCurrent()', $html);
+    }
+
+    #[Test]
     public function the_full_screen_preview_default_comes_from_config(): void
     {
         config()->set('af-uploader.defaults.lightbox', false);

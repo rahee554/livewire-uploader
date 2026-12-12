@@ -105,6 +105,8 @@ class ImageEditor {
         on('[data-af="zoom-in"]', () => this.engine.zoom(1.15));
         on('[data-af="zoom-out"]', () => this.engine.zoom(0.87));
         on('[data-af="fit"]', () => this.engine.fitImage());
+        on('[data-af="fit-width"]', () => this.engine.fitAxis("x"));
+        on('[data-af="fit-height"]', () => this.engine.fitAxis("y"));
 
         this.circleToggle.addEventListener("click", () => {
             this.engine.toggleMask();
@@ -311,6 +313,12 @@ const TEMPLATE = `
         </button>
         <button type="button" class="af-btn af-icon-btn" data-af="fit" title="Fit image" aria-label="Fit image to frame">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+        </button>
+        <button type="button" class="af-btn af-icon-btn" data-af="fit-width" title="Fit width" aria-label="Fit image width to frame">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="4" x2="3" y2="20"/><line x1="21" y1="4" x2="21" y2="20"/><line x1="7" y1="12" x2="17" y2="12"/><polyline points="10 9 7 12 10 15"/><polyline points="14 9 17 12 14 15"/></svg>
+        </button>
+        <button type="button" class="af-btn af-icon-btn" data-af="fit-height" title="Fit height" aria-label="Fit image height to frame">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="3" x2="20" y2="3"/><line x1="4" y1="21" x2="20" y2="21"/><line x1="12" y1="7" x2="12" y2="17"/><polyline points="9 10 12 7 15 10"/><polyline points="9 14 12 17 15 14"/></svg>
         </button>
         <button type="button" class="af-btn af-icon-btn" data-af="zoom-in" title="Zoom in" aria-label="Zoom in">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>

@@ -62,10 +62,10 @@ on every `composer update`. If your app's `composer.json` lacks that
 `post-update-cmd`, run `php artisan af-uploader:publish` after upgrading.
 
 **No Cloudflare or CDN purge is needed after an upgrade** (from 0.5.1 on). The
-script is a single bundle loaded as `uploader.js?id=<hash of its contents>`, and
-everything it loads later (the editor, the lightbox, shared code) lives in
-files named by their own content hash. A new release means new URLs, so a cache
-can never pair a new view with an old script. Long `max-age` headers are safe.
+script is one file, editor and lightbox included, loaded as
+`uploader.js?id=<hash of its contents>`. A new release means a new URL, so a
+cache can never pair a new view with an old script. Long `max-age` headers are
+safe.
 
 If a page ever does end up with a view and a script from different releases (a
 page cache serving old HTML, or views published to `resources/views/vendor`
@@ -161,6 +161,7 @@ budget it could not reach, rather than reporting the shortfall as a success.
 | `ratio` | string | `null` | `16/9`, `4:3`, `1`, or `free`. |
 | `is-circle` | bool | `false` | Circular mask. Pins the ratio to 1:1. |
 | `lock-ratio` | bool | `false` | Hide the ratio buttons. |
+| `editable` | bool | follows `editor` | Show a **Crop** button on the picture in the box, saved or just picked. It reopens the editor and uploads the result in its place. |
 
 Booleans accept `true`/`false`, `"true"`/`"false"`, `1`/`0`, or the bare
 attribute (`<x-af-uploader multiple />`).
@@ -213,6 +214,11 @@ public function removeBackground(string $path): void
   it shows the new file without a reload.
 - URLs on your own host are emitted root-relative (`/storage/...`), so previews
   load even when `APP_URL` names a different port than the one serving the page.
+- With `editor` (or `editable` on its own), a saved picture gets a **Crop**
+  button. The cropped version uploads to the same property as a new pick, so
+  the `save()` above stores it with no extra code. A saved file on another host
+  (S3, a CDN) needs CORS headers that allow your site, or the browser cannot
+  read it back to crop.
 
 ---
 

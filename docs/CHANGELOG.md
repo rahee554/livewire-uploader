@@ -4,6 +4,37 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
+## [0.5.2] — 2026-12-12
+
+### Added
+
+- **Crop a picture that is already in the box.** A Crop button sits beside
+  Preview and Replace on a single picture, whether it is saved or was just
+  picked. It reopens the editor on that picture and uploads the result in its
+  place, through the same Livewire property as a new pick, so the host saves
+  it the same way. A picked file is re-cropped from the original, not from its
+  last crop. A saved file is downloaded first; one on another host needs CORS
+  headers that allow the site, and the uploader says so when it cannot read it.
+  Cancelling the editor changes nothing; clearing the cropped version brings
+  the saved file back.
+- `editable` prop and `af-uploader.editor.editable` config key. They default to
+  following `editor`, so every uploader that crops on pick can re-crop; set
+  `editable` alone to offer Crop without cropping every pick, or
+  `editable="false"` to hide it.
+- **Fit width and Fit height in the editor.** Two buttons beside Fit scale the
+  picture so its width, or its height, exactly spans the crop frame. They
+  measure the picture as rotated, so they still work after a quarter turn.
+
+### Changed
+
+- **The client is a single file.** `dist/js/uploader.js` now holds the editor
+  and lightbox too, instead of an entry plus three chunks (63 KB, against
+  72 KB for the four files before). One `?id=` versions all of it. Chunks a
+  0.5.1 publish left in `public/vendor/af-uploader/js/chunks` are unused;
+  `af-uploader:publish` reports them, and they can be deleted.
+
+---
+
 ## [0.5.1] — 2026-12-12
 
 ### Fixed

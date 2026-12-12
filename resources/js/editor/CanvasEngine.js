@@ -115,6 +115,56 @@ export class CanvasEngine {
         this.render();
     }
 
+    /**
+     * Scale the picture so its width (axis "x") or height (axis "y") exactly
+     * spans the crop frame, centred. A quarter turn swaps which side of the
+     * picture is horizontal, so the rotated size is what gets measured.
+     */
+    fitAxis(axis) {
+        if (!this.image) return;
+
+        const { width: imageW, height: imageH } = this.turnedSize();
+
+        this.state.scale = axis === "y" ? this.state.maskH / imageH : this.state.maskW / imageW;
+        this.state.centerX = this.width / 2;
+        this.state.centerY = this.height / 2;
+        this.render();
+    }
+
+    /** The picture's size as it lies after rotation, unscaled. */
+    turnedSize() {
+        const quarterTurned = Math.round(this.state.rotation / 90) % 2 !== 0;
+
+        return quarterTurned
+            ? { width: this.image.height, height: this.image.width }
+            : { width: this.image.width, height: this.image.height };
+    }
+
+    /**
+     * Keep the picture on the crop frame.
+     *
+     * Never smaller than fitting whole inside the frame. Along each axis, a
+     * picture wider than the frame always covers it (no empty edge can be
+     * dragged in), and one narrower than the frame stays inside it. Run on
+     * every render, so dragging, pinching, wheel zoom, rotation and frame
+     * resizing are all held to the same limits.
+     */
+    constrain() {
+        const { width: imageW, height: imageH } = this.turnedSize();
+        const fitScale = Math.min(this.state.maskW / imageW, this.state.maskH / imageH);
+
+        if (this.state.scale < fitScale) this.state.scale = fitScale;
+
+        const clamp = (center, frameCenter, imageSize, frameSize) => {
+            const slack = Math.abs(imageSize * this.state.scale - frameSize) / 2;
+
+            return Math.min(frameCenter + slack, Math.max(frameCenter - slack, center));
+        };
+
+        this.state.centerX = clamp(this.state.centerX, this.width / 2, imageW, this.state.maskW);
+        this.state.centerY = clamp(this.state.centerY, this.height / 2, imageH, this.state.maskH);
+    }
+
     zoom(delta, pivotX = this.width / 2, pivotY = this.height / 2) {
         this.state.scale *= delta;
         this.state.centerX = pivotX - (pivotX - this.state.centerX) * delta;
@@ -132,6 +182,8 @@ export class CanvasEngine {
         this.ctx.restore();
 
         if (this.image) {
+            this.constrain();
+
             this.ctx.save();
             this.ctx.translate(this.state.centerX, this.state.centerY);
             this.ctx.rotate((this.state.rotation * Math.PI) / 180);

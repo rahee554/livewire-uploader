@@ -924,8 +924,9 @@
     transition: background-color var(--af-speed) var(--af-ease), border-color var(--af-speed) var(--af-ease);
 }
 
-/* The preview button is a square icon; Replace carries a label. */
-.af-preview-btn { padding: .375rem; }
+/* Preview and Crop are square icons; Replace carries a label. */
+.af-preview-btn,
+.af-crop-btn { padding: .375rem; }
 
 .af-dropzone:hover .af-action-bar,
 .af-dropzone:focus-within .af-action-bar {

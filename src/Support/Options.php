@@ -133,6 +133,15 @@ final class Options
                 'format' => $convert
                     ? 'image/'.$convert
                     : (string) ($editor['format'] ?? 'image/webp'),
+
+                // A Crop button on the picture already in the box, saved or
+                // just picked, that reopens the editor and uploads the result.
+                // Follows the editor unless set: a field that crops on pick
+                // can usually re-crop too.
+                'editable' => self::bool(
+                    self::pick($props, ['editable']),
+                    (bool) ($editor['editable'] ?? $editorEnabled)
+                ),
             ],
         ];
     }

@@ -21,7 +21,7 @@ isolation. PHP 8.2+, Laravel 11–13, Livewire 3–4. No JS build step.
 | `src/Support/InstanceId.php`, `InstanceIdHook.php` | Deterministic ids across Livewire renders. Do not hash request data. |
 | `resources/views/components/uploader.blade.php` | The component. Root is `wire:ignore`; the `data-uploader-sync` sibling carries server state (saved files, error) back in. |
 | `resources/js/uploader.js` | Entry: registers the Alpine component, declares `CLIENT_API`, and the stale-assets stand-in. |
-| `dist/` | **Built output, committed.** `npm run build` bundles `resources/js` into `dist/js` (entry + content-hashed chunks) and copies the CSS. This is what gets published. |
+| `dist/` | **Built output, committed.** `npm run build` bundles `resources/js` into one `dist/js/uploader.js` (no chunks) and copies the CSS. This is what gets published. |
 | `resources/js/core/UploadController.js` | The Alpine component: intake, staging, upload, saved files, messages. |
 | `resources/js/core/transcode.js`, `files.js` | Decode / re-encode, file kinds, failure reasons. |
 | `resources/js/editor/*` | Lazy-loaded crop editor. |
@@ -43,9 +43,9 @@ composer lint                  # Pint — run before finishing
 - **Rebuild `dist/` and commit it** with every JS or CSS change. Consumers never
   build; CI fails when `dist/` is stale. Keep runtime code dependency-free —
   esbuild is the only (dev) dependency.
-- **Every module URL must be versioned.** Lazy-load only through `import()` of a
-  relative path, so esbuild emits a hashed chunk. `AssetVersioningTest` walks
-  the published graph and fails on any unversioned URL.
+- **The client is one file.** `build.mjs` turns splitting off, so `import()` of
+  the editor or lightbox is inlined into `uploader.js` and the single `?id=`
+  versions everything. `AssetVersioningTest` fails if a second file appears.
 - **The view and the script share `CLIENT_API`** (`FileUploaderServiceProvider`
   and `resources/js/uploader.js`). Bump both when the markup starts calling a
   name older controllers lack.

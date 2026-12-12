@@ -14,9 +14,9 @@ image", or "can't be decoded".
 
 ## Setup checklist
 
-1. `@afUploaderAssets` in the layout `<head>` (CSS + one bundled ES module,
-   both versioned by content hash; lazy chunks carry hashes in their names, so
-   no CDN purge is ever needed).
+1. `@afUploaderAssets` in the layout `<head>` (CSS + one ES module holding the
+   whole client, both versioned by content hash, so no CDN purge is ever
+   needed).
 2. The Livewire component uses `ArtflowStudio\FileUploader\Concerns\WithUploader`
    (it already includes Livewire's `WithFileUploads`; do not add both).
 3. `php artisan storage:link` when files go to the `public` disk.
@@ -99,6 +99,7 @@ Rules that matter:
 | `width` / `height` | Bare numbers are px. Leave `height` off a plain uploader to let it size to the picture. |
 | `fit` | `contain` (default) or `cover`. Round shapes always cover. |
 | `editor` / `cropper`, `ratio`, `is-circle`, `lock-ratio` | Crop/rotate modal before upload. |
+| `editable` | Crop button on the picture already in the box (saved or picked); uploads the re-crop to the same property. Follows `editor` unless set. Saved files on another host need CORS. |
 | `convert`, `quality`, `lossless`, `max-width`, `max-height`, `target-size`, `compress` | Client-side re-encoding before upload. |
 | `show-savings` | Shows "1.4 MB → 220 KB (−84%)". |
 | `label`, `replace-label` | Copy. |

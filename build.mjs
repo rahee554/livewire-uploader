@@ -6,12 +6,12 @@
  *   npm run watch -- --copy-to=<dir>    also mirror dist/ into <dir>, e.g. an
  *                                       app's public/vendor/af-uploader
  *
- * Why a bundle: browsers fetch every ES module by URL. The entry is loaded as
- * uploader.js?id=<content hash>, but the modules it imported were requested
- * at bare URLs, so a CDN or browser cache could pair a new Blade view with an
- * old controller. Now there is one entry (versioned by @afUploaderAssets) and
- * every other file is a chunk whose name carries its own content hash. A
- * changed file is a new URL; nothing needs purging.
+ * Why one file: browsers fetch every ES module by URL, and before 0.5.1 the
+ * modules uploader.js imported were requested at bare URLs, so a CDN or
+ * browser cache could pair a new Blade view with an old controller. Now the
+ * editor, lightbox and controller are all inside dist/js/uploader.js, loaded
+ * as uploader.js?id=<content hash>. One file, one versioned URL; nothing
+ * needs purging. The editor and lightbox are still only set up on first use.
  *
  * resources/css/uploader.css is copied to dist/css unchanged, so dist/ is
  * exactly what gets published. dist/ is committed — consumers install with
@@ -50,7 +50,7 @@ function mirror() {
     cpSync(dist, copyTo, { recursive: true });
 }
 
-/** Drop chunks a previous build left behind, copy the CSS, mirror if asked. */
+/** Drop files a previous build left behind, copy the CSS, mirror if asked. */
 const tidy = {
     name: "af-tidy",
     setup(build) {
@@ -61,6 +61,13 @@ const tidy = {
 
             for (const file of listFiles(outdir)) {
                 if (!written.has(file)) rmSync(join(outdir, file));
+            }
+
+            // Empty folders from the chunked builds before 0.5.2.
+            for (const name of readdirSync(outdir)) {
+                const path = join(outdir, name);
+
+                if (statSync(path).isDirectory() && listFiles(path).length === 0) rmSync(path, { recursive: true });
             }
 
             copyCss();
@@ -76,11 +83,12 @@ const options = {
     outdir,
     bundle: true,
     format: "esm",
-    splitting: true,
+    // No splitting: the dynamic imports of the editor and lightbox are
+    // inlined, so the whole client is a single file.
+    splitting: false,
     target: "es2020",
     charset: "utf8",
     entryNames: "[name]",
-    chunkNames: "chunks/[name]-[hash]",
     // Readable output: whitespace and syntax are minified, identifiers kept,
     // so a stack trace from a consumer's site still names real functions.
     minifyWhitespace: true,

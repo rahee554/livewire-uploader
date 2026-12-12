@@ -52,6 +52,24 @@ export function fileKind(nameOrFile, mimeType = "") {
     return "file";
 }
 
+const IMAGE_TYPES = {
+    jpg: "image/jpeg",
+    jpeg: "image/jpeg",
+    png: "image/png",
+    gif: "image/gif",
+    webp: "image/webp",
+    avif: "image/avif",
+    bmp: "image/bmp",
+};
+
+/**
+ * The image MIME type a name's extension implies, or "" when it implies none
+ * a browser can decode. For servers that send pictures as octet-stream.
+ */
+export function imageTypeFor(name) {
+    return IMAGE_TYPES[extensionOf(name)] || "";
+}
+
 export function isImage(nameOrFile, mimeType = "") {
     return fileKind(nameOrFile, mimeType) === "image";
 }

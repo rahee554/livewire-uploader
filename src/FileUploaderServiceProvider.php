@@ -20,7 +20,7 @@ class FileUploaderServiceProvider extends ServiceProvider
     public const ASSET_PATH = 'vendor/af-uploader';
 
     /** Package release; kept equal to composer.json's "version" by a test. */
-    public const VERSION = '0.5.1';
+    public const VERSION = '0.5.2';
 
     /**
      * The contract between the Blade view and uploader.js — which getters and
@@ -66,10 +66,10 @@ class FileUploaderServiceProvider extends ServiceProvider
     /**
      * Markup emitted by the @afUploaderAssets directive.
      *
-     * Both files carry ?id=<hash of their contents>. uploader.js is a bundle
-     * whose only imports are chunks named by their own content hash, so this
-     * one query versions the whole module graph: an upgrade changes every URL
-     * that changed, and no browser or CDN cache needs purging.
+     * Both files carry ?id=<hash of their contents>. uploader.js is the whole
+     * client in one file (editor and lightbox included), so this one query
+     * versions all of it: an upgrade changes the URL, and no browser or CDN
+     * cache needs purging.
      */
     public static function assetTags(): string
     {

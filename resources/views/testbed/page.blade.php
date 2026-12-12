@@ -340,7 +340,7 @@
             method that will actually delete it.
         --}}
         <section class="panel" data-panel="existing" style="grid-column: 1 / -1;">
-            <h2>Saved file &mdash; replace, save, remove</h2>
+            <h2>Saved file &mdash; crop, replace, save, remove</h2>
             <div class="slots" style="grid-template-columns: 2fr 1fr;">
                 <div>
                     <x-af-uploader
@@ -348,6 +348,7 @@
                         id="cover"
                         :existing="$savedCover"
                         on-remove="removeSavedCover"
+                        editable
                         max-size="0"
                         accept="image/*"
                         label="Upload the certificate background"

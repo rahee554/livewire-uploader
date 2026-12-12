@@ -157,6 +157,23 @@ class OptionsTest extends TestCase
     }
 
     #[Test]
+    public function re_cropping_follows_the_editor_unless_set(): void
+    {
+        $this->assertFalse(Options::build('af-1', 'photo', [])['editor']['editable']);
+        $this->assertTrue(Options::build('af-1', 'photo', ['editor' => true])['editor']['editable']);
+        $this->assertFalse(Options::build('af-1', 'photo', ['editor' => true, 'editable' => 'false'])['editor']['editable']);
+
+        $config = Options::build('af-1', 'photo', ['editable' => true]);
+
+        $this->assertTrue($config['editor']['editable']);
+        $this->assertFalse($config['editor']['enabled']);
+
+        config()->set('af-uploader.editor.editable', true);
+
+        $this->assertTrue(Options::build('af-1', 'photo', [])['editor']['editable']);
+    }
+
+    #[Test]
     #[DataProvider('percentages')]
     public function compression_percentages_are_normalised(mixed $input, ?int $expected): void
     {

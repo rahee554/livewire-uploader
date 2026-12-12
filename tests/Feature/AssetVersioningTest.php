@@ -68,9 +68,9 @@ class AssetVersioningTest extends TestCase
             }
         }
 
-        // Every lazy piece is reachable, so the walk above covered them.
-        $this->assertArrayHasKey('uploader.js', $visited);
-        $this->assertGreaterThanOrEqual(3, count($visited));
+        // From 0.5.2 the whole client is one file, so the walk ends at the
+        // entry. Should a chunk ever come back, the walk above versions it.
+        $this->assertSame(['uploader.js'], array_keys($visited), 'The client should build to a single uploader.js.');
 
         $published = collect(File::allFiles($base))
             ->map(fn ($file) => str_replace('\\', '/', $file->getRelativePathname()))

@@ -1,4 +1,4 @@
-import { extensionOf, fileKind, formatBytes, isDisplayableImage, matchesAccept } from "./files.js";
+import { extensionOf, fileKind, formatBytes, imageTypeFor, isDisplayableImage, matchesAccept } from "./files.js";
 import { resolveBudget, transcode } from "./transcode.js";
 
 /**
@@ -256,6 +256,75 @@ export function createUploader(options, entangled = null) {
             this.$dispatch("af-uploader:preview", { id: this.id, model: this.model, index: start });
         },
 
+        /** A single picture in the box, saved or picked, that can be re-cropped. */
+        get canCrop() {
+            return !!this.options.editor?.editable
+                && !this.multiple
+                && !!this.files[0]?.preview
+                && !this.uploading
+                && !this.busy;
+        },
+
+        /**
+         * Reopen the editor on the picture in the box and upload the result
+         * in its place.
+         *
+         * A file picked in this session is re-cropped from what was picked,
+         * not from its last crop, so cropping twice loses nothing. A saved
+         * file is downloaded first; cancelling the editor leaves it as it is.
+         */
+        async cropCurrent() {
+            const entry = this.files[0];
+            if (!this.canCrop || !entry) return;
+
+            let source = entry.source || null;
+
+            if (!source) {
+                this.busy = true;
+                this.clearMessage();
+
+                try {
+                    source = await this.download(entry);
+                } catch (error) {
+                    this.busy = false;
+                    this.fail(error?.message || "The saved picture could not be opened for editing.");
+                    return;
+                }
+
+                this.busy = false;
+            }
+
+            await this.take([source], { crop: true });
+        },
+
+        /** A saved picture as a File the editor can open. */
+        async download(entry) {
+            let response;
+
+            try {
+                response = await fetch(entry.url, { credentials: "same-origin" });
+            } catch (error) {
+                // Almost always CORS: a picture on another host can be shown
+                // without it, but not read back.
+                console.warn(`[af-uploader] ${entry.url} could not be read for editing. A file on another host needs CORS headers that allow this site.`, error);
+
+                throw new Error("The saved picture could not be opened for editing. Pick the file again to crop it.");
+            }
+
+            if (!response.ok) {
+                throw new Error(`The saved picture could not be opened for editing (the server answered ${response.status}).`);
+            }
+
+            const blob = await response.blob();
+            const type = blob.type.startsWith("image/") ? blob.type : imageTypeFor(entry.name || entry.url);
+
+            if (!type) {
+                throw new Error("The saved file is not a picture the editor can open.");
+            }
+
+            return new File([blob], entry.name || "image", { type, lastModified: Date.now() });
+        },
+
         get canAddMore() {
             if (!this.multiple || this.uploading || this.busy) return false;
 
@@ -376,8 +445,11 @@ export function createUploader(options, entangled = null) {
             return kept;
         },
 
-        /** Run the accepted files through the editor and the transcoder. */
-        async take(files) {
+        /**
+         * Run the accepted files through the editor and the transcoder.
+         * With crop, the editor opens even where it does not on a pick.
+         */
+        async take(files, { crop = false } = {}) {
             this.busy = true;
             this.clearMessage();
 
@@ -385,12 +457,14 @@ export function createUploader(options, entangled = null) {
                 const processed = [];
 
                 for (const file of files) {
-                    const prepared = await this.prepare(file);
+                    const prepared = await this.prepare(file, crop);
 
                     if (prepared) {
                         // Carry the original size through so the UI can report
-                        // what the client-side pass actually saved.
+                        // what the client-side pass actually saved, and the
+                        // original itself so a re-crop starts from it.
                         prepared.originalSize = file.size;
+                        prepared.afSource = file;
                         processed.push(prepared);
                     }
                 }
@@ -434,10 +508,10 @@ export function createUploader(options, entangled = null) {
          * Crop (if the editor is on) then re-encode. Returns null when the
          * person cancelled out of the editor.
          */
-        async prepare(file) {
+        async prepare(file, crop = false) {
             const { editor: editorOptions, image } = this.options;
 
-            if (editorOptions.enabled && file.type.startsWith("image/")) {
+            if ((editorOptions.enabled || crop) && file.type.startsWith("image/")) {
                 const editor = await loadEditor();
 
                 const cropped = await editor.open(file, {
@@ -476,6 +550,10 @@ export function createUploader(options, entangled = null) {
                 // Why the file went up unprocessed, e.g. a HEIC this browser
                 // cannot decode. Shown under the name, never as an error.
                 note: file.afNote || null,
+
+                // What was picked, before any crop or re-encode. Crop starts
+                // from it again rather than from the last result.
+                source: file.afSource || null,
 
                 // Livewire's own hash for this upload, filled in once the
                 // server has it. Removing one file from a multi-file property
