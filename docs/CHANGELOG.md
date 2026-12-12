@@ -4,6 +4,15 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
+## [Unreleased]
+
+### Removed
+
+- The editor's Fit width and Fit height buttons added in 0.5.2. Fit, zoom and
+  the frame clamp cover the same ground.
+
+---
+
 ## [0.5.2] — 2026-12-12
 
 ### Added
@@ -22,8 +31,11 @@ All notable changes to `artflow-studio/uploader` are recorded here.
   `editable` alone to offer Crop without cropping every pick, or
   `editable="false"` to hide it.
 - **Fit width and Fit height in the editor.** Two buttons beside Fit scale the
-  picture so its width, or its height, exactly spans the crop frame. They
-  measure the picture as rotated, so they still work after a quarter turn.
+  picture so its width, or its height, exactly spans the crop frame. Removed
+  again after release (see Unreleased).
+- **The picture stays on the crop frame.** It can no longer be dragged off the
+  frame or zoomed out past fitting whole inside it: a picture larger than the
+  frame always covers it, and a smaller one stays within it.
 
 ### Changed
 

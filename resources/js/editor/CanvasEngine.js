@@ -115,22 +115,6 @@ export class CanvasEngine {
         this.render();
     }
 
-    /**
-     * Scale the picture so its width (axis "x") or height (axis "y") exactly
-     * spans the crop frame, centred. A quarter turn swaps which side of the
-     * picture is horizontal, so the rotated size is what gets measured.
-     */
-    fitAxis(axis) {
-        if (!this.image) return;
-
-        const { width: imageW, height: imageH } = this.turnedSize();
-
-        this.state.scale = axis === "y" ? this.state.maskH / imageH : this.state.maskW / imageW;
-        this.state.centerX = this.width / 2;
-        this.state.centerY = this.height / 2;
-        this.render();
-    }
-
     /** The picture's size as it lies after rotation, unscaled. */
     turnedSize() {
         const quarterTurned = Math.round(this.state.rotation / 90) % 2 !== 0;
