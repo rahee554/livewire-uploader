@@ -34,7 +34,13 @@ final class Options
             (bool) ($editor['enabled'] ?? false)
         );
 
-        $ratio = self::ratio(self::pick($props, ['ratio']) ?? ($editor['ratio'] ?? null));
+        // The box's own shape, e.g. aspect-ratio="16/9". Free-form means none.
+        $boxRatio = self::ratio(self::pick($props, ['aspectRatio', 'aspect']));
+        $boxRatio = $boxRatio > 0.0 ? $boxRatio : null;
+
+        // The crop frame follows the box unless the tag gives a ratio, so what
+        // is cropped is what the box shows. The config ratio comes last.
+        $ratio = self::ratio(self::pick($props, ['ratio']) ?? $boxRatio ?? ($editor['ratio'] ?? null));
         $circle = self::bool(self::pick($props, ['isCircle', 'circle']), (bool) ($editor['circle'] ?? false));
 
         // A circular mask is only coherent at 1:1, so pin the ratio rather than
@@ -112,6 +118,29 @@ final class Options
                 (bool) ($defaults['lightbox'] ?? true)
             ),
 
+            // With replace off, a filled single uploader keeps its file: no
+            // Replace button, and a click or drop on the box does not swap
+            // it. Remove it first to pick another.
+            'replace' => self::bool(
+                self::pick($props, ['replace']),
+                (bool) ($defaults['replace'] ?? true)
+            ),
+
+            // The remove buttons: the corner x and the one on each tile.
+            // Saved files additionally need on-remove.
+            'removable' => self::bool(
+                self::pick($props, ['removable']),
+                (bool) ($defaults['removable'] ?? true)
+            ),
+
+            // The "Saved" badge on a stored file.
+            'savedBadge' => self::bool(
+                self::pick($props, ['savedBadge']),
+                (bool) ($defaults['saved_badge'] ?? true)
+            ),
+
+            'boxRatio' => $boxRatio,
+
             'fit' => self::fit(
                 self::pick($props, ['fit']) ?? ($defaults['fit'] ?? null),
                 $circle || ($props['variant'] ?? null) === 'circled'
@@ -121,6 +150,7 @@ final class Options
             // caller left the height alone and picked no shaped variant.
             'autoHeight' => self::bool(self::pick($props, ['autoHeight']), true)
                 && empty($props['height'])
+                && $boxRatio === null
                 && in_array($props['variant'] ?? 'plain', [null, '', 'plain'], true)
                 && ! $circle,
 

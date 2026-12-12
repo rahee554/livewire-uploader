@@ -206,6 +206,19 @@ class UploaderComponentTest extends TestCase
     }
 
     #[Test]
+    public function the_box_takes_a_width_height_and_aspect_ratio(): void
+    {
+        $html = $this->render('<x-af-uploader wire:model="photo" width="320" aspect-ratio="4/3" />');
+
+        $this->assertStringContainsString('style="width: 320px; max-width: 100%;"', $html);
+        $this->assertMatchesRegularExpression('~class="af-dropzone[^"]*"\s+style="width: 320px; aspect-ratio: 1\.33333\d* / 1;"~', $html);
+
+        $sized = $this->render('<x-af-uploader wire:model="photo" width="50%" height="200" />');
+
+        $this->assertStringContainsString('style="width: 50%; height: 200px;"', $sized);
+    }
+
+    #[Test]
     public function a_saved_picture_can_be_cropped_again(): void
     {
         $html = $this->render('<x-af-uploader wire:model="photo" editable existing="/storage/photo.jpg" />');

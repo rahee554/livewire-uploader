@@ -194,7 +194,10 @@ export function createUploader(options, entangled = null) {
 
         get canClear() {
             if (this.uploading) return false;
+
+            // Dismissing a message is always allowed; removing is a switch.
             if (this.message && this.messageTone !== "ready") return true;
+            if (this.options.removable === false) return false;
             if (this.hasLocal) return true;
 
             return this.showingExisting && this.canRemoveExisting && !this.multiple;
@@ -256,11 +259,15 @@ export function createUploader(options, entangled = null) {
             this.$dispatch("af-uploader:preview", { id: this.id, model: this.model, index: start });
         },
 
-        /** A single picture in the box, saved or picked, that can be re-cropped. */
+        /**
+         * A single picture in the box, saved or picked, that can be
+         * re-cropped. Judged by kind rather than by the thumbnail, so Crop
+         * still works with preview switched off.
+         */
         get canCrop() {
             return !!this.options.editor?.editable
                 && !this.multiple
-                && !!this.files[0]?.preview
+                && (!!this.files[0]?.preview || this.files[0]?.kind === "image")
                 && !this.uploading
                 && !this.busy;
         },
@@ -331,6 +338,11 @@ export function createUploader(options, entangled = null) {
             return !this.options.maxFiles || this.files.length < this.options.maxFiles;
         },
 
+        /** False when replace is off and a single file already fills the box. */
+        get canSwap() {
+            return this.options.replace !== false || this.multiple || !this.hasFiles;
+        },
+
         get canReplace() {
             return !this.multiple && this.hasFiles && !this.uploading && !this.busy && !this.showOverlay;
         },
@@ -394,6 +406,11 @@ export function createUploader(options, entangled = null) {
             const dropped = [...(event.dataTransfer?.files || [])];
             if (dropped.length === 0) return;
 
+            if (!this.canSwap) {
+                this.notify("Remove the current file to add another.", "info");
+                return;
+            }
+
             const chosen = this.multiple ? dropped : dropped.slice(0, 1);
 
             this.accepted(chosen).then((files) => {
@@ -402,7 +419,7 @@ export function createUploader(options, entangled = null) {
         },
 
         openPicker() {
-            if (this.uploading || this.busy) return;
+            if (this.uploading || this.busy || !this.canSwap) return;
 
             // A single file in the box is replaced by the next pick.
             this.input?.click();
@@ -766,7 +783,7 @@ export function createUploader(options, entangled = null) {
          * nobody will ever claim (AUDIT.md, HIGH-04).
          */
         async removeAt(index) {
-            if (this.uploading || index < 0 || index >= this.files.length) return;
+            if (this.uploading || this.options.removable === false || index < 0 || index >= this.files.length) return;
 
             if (this.files[index].existing) {
                 await this.removeExisting(this.files[index]);
@@ -804,6 +821,13 @@ export function createUploader(options, entangled = null) {
         async clear() {
             if (this.uploading) {
                 this.cancel();
+                return;
+            }
+
+            // With removing switched off, the button only ever dismisses a
+            // message; the file stays.
+            if (this.options.removable === false) {
+                this.clearMessage();
                 return;
             }
 

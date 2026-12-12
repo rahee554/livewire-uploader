@@ -4,6 +4,32 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
+## [Unreleased]
+
+### Added
+
+- **Switches for every part of a filled uploader.** `replace`, `removable` and
+  `saved-badge` join `preview`, `lightbox`, `editor` and `editable`; each has
+  a config default under `defaults`. With `replace="false"` a click or drop no
+  longer swaps the file either, and with `removable="false"` the × only
+  dismisses messages.
+- **`aspect-ratio` for the box**, e.g. `aspect-ratio="16/9"`. The crop frame
+  follows it unless `ratio` is set, so what is cropped is what the box shows.
+
+### Fixed
+
+- `width` sized only the box, so on a narrow uploader the × button and the
+  error text sat at the far edge of the page column. It now sizes the whole
+  uploader.
+- Crop showed only with `preview` on; it now follows the file's kind.
+- Narrow boxes (260px and under) show icon-only buttons and drop the caption
+  they overlapped.
+- `CLIENT_API` is now 3. 0.5.2 added markup (`canCrop`, `cropCurrent`) that an
+  older `uploader.js` does not have without bumping it, so a stale script
+  threw Alpine errors instead of showing the stale-assets notice.
+
+---
+
 ## [0.5.3] — 2026-12-12
 
 ### Removed

@@ -138,6 +138,8 @@
     position: relative;
     display: block;
     width: 100%;
+    /* Lets a narrow box (width="200") drop labels it has no room for. */
+    container: af-uploader / inline-size;
     font-family: var(--af-font);
     color: var(--af-text);
     line-height: 1.45;
@@ -949,6 +951,13 @@
     bottom: .625rem;
     opacity: 1;
     transform: none;
+}
+
+/* A narrow box: icon-only buttons, and no caption for them to run into. */
+@container af-uploader (max-width: 260px) {
+    .af-action-btn { padding: .375rem; }
+    .af-action-btn span { display: none; }
+    .af-dropzone.has-preview:not(.af-dz-circled):not(.af-dz-inline) .af-preview-info { display: none; }
 }
 
 /* "Saved" marks the stored file, so a fresh pick is never mistaken for it. */

@@ -27,7 +27,7 @@ class FileUploaderServiceProvider extends ServiceProvider
      * methods the markup calls. Must equal CLIENT_API in resources/js/uploader.js;
      * bump both when that contract changes.
      */
-    public const CLIENT_API = 2;
+    public const CLIENT_API = 3;
 
     /** @var array<string, array{0: int, 1: string}> path => [mtime, hash] */
     private static array $hashes = [];

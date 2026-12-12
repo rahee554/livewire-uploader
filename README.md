@@ -114,7 +114,8 @@ override per uploader.
 | `auto-upload` | bool | `true` | `false` shows an Upload button instead. |
 | `label` | string | `Drop file or click` | Placeholder text. |
 | `variant` | string | `plain` | `plain` · `squared` · `rect` · `circled` · `inline` |
-| `width` / `height` | string | `null` | Bare numbers become pixels; units pass through. |
+| `width` / `height` | string | `null` | Bare numbers become pixels; units pass through. `width` sizes the whole uploader, so the remove button and error text line up with the box. |
+| `aspect-ratio` | string | `null` | The box's shape: `16/9`, `4:3`, `1`. The crop frame follows it unless `ratio` is set. Turns `auto-height` off. |
 | `preview` | bool | `true` | Show a thumbnail once a file is picked. |
 | `show-savings` | bool | `false` | Report `1.4 MB → 220 KB (−84%)` after re-encoding. |
 | `existing` | string \| array | `null` | Files already saved: a URL, a disk path, or a list of either (see below). |
@@ -123,6 +124,13 @@ override per uploader.
 | `auto-height` | bool | `true` | An unsized plain uploader grows to the picture's proportions, up to `--af-preview-max-height` (360px). |
 | `replace-label` | string | `Replace` | Text on the Replace button over a filled single-file uploader. |
 | `lightbox` | bool | `true` | Open pictures full screen on click. With `false`, clicking a filled box opens the file picker as before. |
+| `replace` | bool | `true` | The Replace button. With `false`, a filled single uploader also ignores clicks and drops: remove the file first to pick another. |
+| `removable` | bool | `true` | The remove (×) buttons. Saved files also need `on-remove`. With `false`, the × only dismisses messages. |
+| `saved-badge` | bool | `true` | The "Saved" badge on a stored file. |
+
+Every switch above (and `lightbox`, `preview`, `editable`) has a matching key
+under `defaults` in `config/af-uploader.php` (`saved_badge` for `saved-badge`),
+so a whole app can turn a part off once and back on per uploader.
 
 ### Image processing
 

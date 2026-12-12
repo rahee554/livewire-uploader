@@ -10,7 +10,7 @@ import { ensureThemeSync } from "./core/theme.js";
  * finds another number shows a notice instead of throwing an Alpine error
  * for every name the loaded controller lacks.
  */
-export const CLIENT_API = 2;
+export const CLIENT_API = 3;
 
 window.afUploaderApi = CLIENT_API;
 

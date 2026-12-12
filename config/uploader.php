@@ -59,6 +59,12 @@ return [
         'label' => 'Drop file or click',
         'replace_label' => 'Replace',
 
+        // Switches for the parts of a filled uploader. Each has a prop of the
+        // same name (saved-badge for saved_badge) that overrides it.
+        'replace' => true,         // Replace button; off also stops click/drop swapping the file
+        'removable' => true,       // remove (x) buttons; saved files also need on-remove
+        'saved_badge' => true,     // "Saved" badge on a stored file
+
         // Click a picture (or its expand button) to view it full screen, with
         // zoom, pan, swipe and arrow-key navigation through a gallery.
         'lightbox' => true,

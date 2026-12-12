@@ -96,7 +96,8 @@ Rules that matter:
 | `multiple`, `max-files` | Multi-file grid with per-tile remove and a "+" tile. |
 | `auto-upload="false"` | Shows an Upload button instead of uploading immediately. |
 | `variant` | `plain` (default), `squared`, `rect`, `circled`, `inline` (one row, for forms). |
-| `width` / `height` | Bare numbers are px. Leave `height` off a plain uploader to let it size to the picture. |
+| `width` / `height` | Bare numbers are px. Leave `height` off a plain uploader to let it size to the picture. `width` sizes the whole uploader. |
+| `aspect-ratio` | Box shape (`16/9`, `1`). The crop frame follows it unless `ratio` is set. |
 | `fit` | `contain` (default) or `cover`. Round shapes always cover. |
 | `editor` / `cropper`, `ratio`, `is-circle`, `lock-ratio` | Crop/rotate modal before upload. |
 | `editable` | Crop button on the picture already in the box (saved or picked); uploads the re-crop to the same property. Follows `editor` unless set. Saved files on another host need CORS. |
@@ -104,6 +105,7 @@ Rules that matter:
 | `show-savings` | Shows "1.4 MB → 220 KB (−84%)". |
 | `label`, `replace-label` | Copy. |
 | `lightbox` | Default `true`: clicking a picture opens it full screen (zoom, gallery navigation). `false` restores click-to-pick. |
+| `replace`, `removable`, `saved-badge` | Default `true`. Switch off the Replace button (plus click/drop swapping), the × buttons, the "Saved" badge. Config: `defaults.replace`, `defaults.removable`, `defaults.saved_badge`. |
 | `id` | Fixes the instance id (`af-<id>`); otherwise ids are derived and stable. |
 
 Bare boolean attributes work (`<x-af-uploader multiple />`), and `"false"`

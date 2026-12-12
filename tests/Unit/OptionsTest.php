@@ -174,6 +174,60 @@ class OptionsTest extends TestCase
     }
 
     #[Test]
+    public function every_part_of_a_filled_uploader_can_be_switched_off(): void
+    {
+        $on = Options::build('af-1', 'photo', []);
+
+        $this->assertTrue($on['replace']);
+        $this->assertTrue($on['removable']);
+        $this->assertTrue($on['savedBadge']);
+        $this->assertTrue($on['lightbox']);
+        $this->assertTrue($on['preview']);
+
+        $off = Options::build('af-1', 'photo', [
+            'replace' => 'false',
+            'removable' => 'false',
+            'savedBadge' => 'false',
+            'lightbox' => 'false',
+            'preview' => 'false',
+            'editable' => 'false',
+        ]);
+
+        $this->assertFalse($off['replace']);
+        $this->assertFalse($off['removable']);
+        $this->assertFalse($off['savedBadge']);
+        $this->assertFalse($off['lightbox']);
+        $this->assertFalse($off['preview']);
+        $this->assertFalse($off['editor']['editable']);
+
+        config()->set('af-uploader.defaults.replace', false);
+        config()->set('af-uploader.defaults.removable', false);
+        config()->set('af-uploader.defaults.saved_badge', false);
+
+        $fromConfig = Options::build('af-1', 'photo', []);
+
+        $this->assertFalse($fromConfig['replace']);
+        $this->assertFalse($fromConfig['removable']);
+        $this->assertFalse($fromConfig['savedBadge']);
+    }
+
+    #[Test]
+    public function the_box_ratio_shapes_the_box_and_the_crop_frame(): void
+    {
+        $config = Options::build('af-1', 'photo', ['aspectRatio' => '16:9']);
+
+        $this->assertEqualsWithDelta(16 / 9, $config['boxRatio'], 0.0001);
+        $this->assertEqualsWithDelta(16 / 9, $config['editor']['ratio'], 0.0001);
+        $this->assertFalse($config['autoHeight']);
+
+        // A ratio on the tag still decides the crop frame.
+        $this->assertSame(1.0, Options::build('af-1', 'photo', ['aspectRatio' => '16/9', 'ratio' => '1'])['editor']['ratio']);
+
+        $this->assertNull(Options::build('af-1', 'photo', ['aspectRatio' => 'free'])['boxRatio']);
+        $this->assertNull(Options::build('af-1', 'photo', [])['boxRatio']);
+    }
+
+    #[Test]
     #[DataProvider('percentages')]
     public function compression_percentages_are_normalised(mixed $input, ?int $expected): void
     {

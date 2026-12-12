@@ -76,6 +76,13 @@ class UploaderTestbed extends Component
     /** Same saved cover, shown in a fixed-height box with no remove. */
     public $coverReplaceOnly;
 
+    /** The "Switches and box shape" panel. */
+    public $shapeWide;
+
+    public $shapeSquare;
+
+    public $locked;
+
     /** The saved cover: what the page would read off a model. */
     public ?string $savedCover = null;
 

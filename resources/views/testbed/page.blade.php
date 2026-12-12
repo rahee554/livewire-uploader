@@ -339,6 +339,35 @@
             person replace it, and only offers removal when on-remove names a
             method that will actually delete it.
         --}}
+        <section class="panel" data-panel="switches" style="grid-column: 1 / -1;">
+            <h2>Switches and box shape</h2>
+            <div class="slots" style="grid-template-columns: repeat(3, 1fr); align-items: start;">
+                <div>
+                    <x-af-uploader wire:model="shapeWide" id="shapeWide" :existing="$savedCover" width="320" aspect-ratio="16/9" editable />
+                    <p class="note">width="320" aspect-ratio="16/9" editable: Crop opens on a 16:9 frame.</p>
+                </div>
+                <div>
+                    <x-af-uploader wire:model="shapeSquare" id="shapeSquare" :existing="$savedCover" width="200" aspect-ratio="1" fit="cover" />
+                    <p class="note">width="200" aspect-ratio="1" fit="cover".</p>
+                </div>
+                <div>
+                    <x-af-uploader
+                        wire:model="locked"
+                        id="locked"
+                        :existing="$savedCover"
+                        on-remove="removeSavedCover"
+                        height="180"
+                        replace="false"
+                        removable="false"
+                        lightbox="false"
+                        saved-badge="false"
+                        editable="false"
+                    />
+                    <p class="note">Everything off: no Replace, remove, full-screen view, badge or Crop; click and drop do nothing.</p>
+                </div>
+            </div>
+        </section>
+
         <section class="panel" data-panel="existing" style="grid-column: 1 / -1;">
             <h2>Saved file &mdash; crop, replace, save, remove</h2>
             <div class="slots" style="grid-template-columns: 2fr 1fr;">

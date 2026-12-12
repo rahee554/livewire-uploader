@@ -1,5 +1,6 @@
 @props([
     'accept' => null,
+    'aspectRatio' => null,
     'autoHeight' => null,
     'autoUpload' => null,
     'compress' => null,
@@ -23,8 +24,11 @@
     'onRemove' => null,
     'preview' => null,
     'quality' => null,
+    'removable' => null,
+    'replace' => null,
     'replaceLabel' => null,
     'ratio' => null,
+    'savedBadge' => null,
     'showSavings' => null,
     'targetSize' => null,
     'theme' => null,
@@ -52,6 +56,7 @@
 
     $config = Options::build($instanceId, $model, [
         'accept' => $accept,
+        'aspectRatio' => $aspectRatio,
         'autoHeight' => $autoHeight,
         'autoUpload' => $autoUpload,
         'compress' => $compress,
@@ -75,6 +80,9 @@
         'preview' => $preview,
         'quality' => $quality,
         'ratio' => $ratio,
+        'removable' => $removable,
+        'replace' => $replace,
+        'savedBadge' => $savedBadge,
         'showSavings' => $showSavings,
         'targetSize' => $targetSize,
         'theme' => $theme,
@@ -99,16 +107,27 @@
         ? null
         : (is_numeric($value) ? $value.'px' : $value);
 
-    $style = collect(['width' => $dimension($width), 'height' => $dimension($height)])
+    $boxRatio = $config['boxRatio'] ? round($config['boxRatio'], 6).' / 1' : null;
+
+    $style = collect([
+        'width' => $dimension($width),
+        'height' => $dimension($height),
+        'aspect-ratio' => $boxRatio,
+    ])
         ->filter()
         ->map(fn ($value, $property) => "{$property}: {$value};")
         ->implode(' ');
+
+    // A set width sizes the whole uploader, not just the box, so the remove
+    // button and the error text line up with the box instead of the page.
+    $wrapperStyle = $dimension($width) ? 'width: '.$dimension($width).'; max-width: 100%;' : null;
 
     $isCircleVariant = $variant === 'circled' || $config['editor']['circle'];
 @endphp
 
 <div
     {{ $attributes->only('class')->merge(['class' => 'af-uploader-wrapper']) }}
+    @if ($wrapperStyle) style="{{ $wrapperStyle }}" @endif
     wire:key="{{ $instanceId }}"
     wire:ignore
     x-data="{{ \ArtflowStudio\FileUploader\FileUploaderServiceProvider::alpineData($config, $entangle ?: null) }}"
@@ -182,12 +201,12 @@
                             <span class="af-tile-ext" x-text="badgeFor(file)"></span>
                         </template>
 
-                        <span class="af-tile-saved" x-show="file.existing">Saved</span>
+                        <span class="af-tile-saved" x-show="file.existing && options.savedBadge">Saved</span>
 
                         <button
                             type="button"
                             class="af-tile-remove"
-                            x-show="!file.existing || canRemoveExisting"
+                            x-show="options.removable && (!file.existing || canRemoveExisting)"
                             @click.stop="removeAt(index)"
                             :aria-label="`Remove ${file.name}`"
                             :title="file.name"
@@ -301,7 +320,7 @@
         </div>
 
         {{-- Tells the stored file apart from one picked just now. --}}
-        <span class="af-saved-chip" x-show="!multiple && showingExisting && !uploading" x-cloak>Saved</span>
+        <span class="af-saved-chip" x-show="!multiple && showingExisting && !uploading && options.savedBadge" x-cloak>Saved</span>
 
         {{-- Resting hint: sits above the preview instead of covering it --}}
         <div class="af-ready-pill" x-show="messageTone === 'ready' && !uploading && !busy" x-cloak x-text="message"></div>
@@ -379,7 +398,7 @@
             too; this makes that discoverable, since a filled dropzone no
             longer looks like one.
         --}}
-        <div class="af-action-bar" x-show="canReplace" x-cloak>
+        <div class="af-action-bar" x-show="canReplace && (options.replace || canPreview || canCrop)" x-cloak>
             {{-- Full-screen view; the picture itself opens it too. --}}
             <button
                 type="button"
@@ -412,6 +431,7 @@
             <button
                 type="button"
                 class="af-action-btn af-replace-btn"
+                x-show="options.replace"
                 @click.stop="openPicker()"
             >
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true">
