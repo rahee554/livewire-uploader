@@ -4,6 +4,55 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
+## [0.5.0] — 2026-12-12
+
+### Added
+
+- **Saved files.** `existing` shows a file that is already stored — URL, disk
+  path, or a list — inside the uploader, marked *Saved*, with a **Replace**
+  button. Clearing a replacement restores it, and it follows the server when
+  `existing` changes (after a save, say). `on-remove` names the Livewire method
+  that deletes a saved file and receives back exactly the value passed in.
+- `fit` (`contain` / `cover`) and auto-height: an unsized plain uploader takes
+  the picture's proportions, capped by `--af-preview-max-height`.
+- A single picture now fills the box, with its name on a caption bar and
+  Replace always visible, instead of a thumbnail above a separate text row.
+- Reasons for failed uploads. Files over the server's real limits (Livewire's
+  temporary-upload `max:`, PHP `upload_max_filesize`, `post_max_size`) are
+  refused before sending with the size and the limit; 422 responses show the
+  server's validation message; other failures say the request did not arrive;
+  offline is detected.
+- Inline variant: progress inside the row (slim bar, percent, cancel) and
+  messages as a chip, rather than a blurred overlay that hid the file.
+- File icons rebuilt: one page glyph tinted by kind, with the real extension
+  on a badge (the PDF icon used to read "PD"). Status messages carry icons.
+- Gallery: larger tiles, a "+" tile, *Saved* labels on stored files.
+- **Full-screen preview** (`lightbox`, on by default). Clicking a picture — the
+  single preview, a gallery tile, or the expand button beside Replace — opens
+  a dependency-free lightbox: wheel / pinch / double-tap zoom, pan, arrows and
+  swipe between pictures, thumbnails, counter, download, Fullscreen API,
+  swipe down or Esc to close, focus trapped and restored. Lazy-loaded from
+  `resources/js/lightbox/Lightbox.js`. Emits `af-uploader:preview`.
+- Testbed Simulations panel: inject generated files by picker or drop, throttle
+  or fail the network, change server state, scripted scenarios, event log.
+- A Laravel Boost skill at `resources/boost/skills/af-uploader-development`.
+- Laravel 13 and PHP 8.5 support.
+
+### Fixed
+
+- **Images that could not be decoded failed the whole upload.** Browsers other
+  than Safari cannot read HEIC/HEIF, and none read TIFF, PSD or RAW, so those
+  files always failed while JPG/PNG worked. They are now sent as-is with a
+  note explaining why; the editor names the format and how to convert it.
+- Cancelling an upload threw a TypeError and left the upload promise pending:
+  Livewire calls the cancelled callback unconditionally and none was passed.
+- A failed upload left the failed file in the box looking uploaded.
+- A single-file uploader with a file in it could not be clicked to replace it.
+- Same-host preview URLs are emitted root-relative, so they load when
+  `APP_URL` names a different port than the one serving the page.
+
+---
+
 ## [0.2.0] — 2026-08-24
 
 A rebuild of the Blade and JavaScript layers. The public API is unchanged:

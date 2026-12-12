@@ -151,4 +151,75 @@ class UploaderComponentTest extends TestCase
         $this->assertStringContainsString('vendor/af-uploader/js/uploader.js', $html);
         $this->assertStringContainsString('type="module"', $html);
     }
+
+    #[Test]
+    public function existing_files_reach_the_config_and_the_sync_marker(): void
+    {
+        $html = $this->render(
+            '<x-af-uploader wire:model="background" id="bg" :existing="$url" on-remove="deleteBackground" />',
+            ['url' => 'https://cdn.example.com/bg.png'],
+        );
+
+        $config = $this->config($html);
+
+        $this->assertStringContainsString('"existing":[{"url":', $config);
+        $this->assertStringContainsString('cdn.example.com', $config);
+        $this->assertStringContainsString('"onRemove":"deleteBackground"', $config);
+
+        // The marker sits outside the wire:ignore root, so Livewire keeps it
+        // current and the component can follow server-side changes.
+        $this->assertMatchesRegularExpression('/data-uploader-sync="af-bg"\s+data-value="\[\{&quot;url&quot;/', $html);
+        $this->assertStringContainsString('data-error=""', $html);
+    }
+
+    #[Test]
+    public function a_replace_control_and_saved_badge_are_rendered(): void
+    {
+        $html = $this->render('<x-af-uploader wire:model="photo" replace-label="Change photo" />');
+
+        $this->assertStringContainsString('af-replace-btn', $html);
+        $this->assertStringContainsString('Change photo', $html);
+        $this->assertStringContainsString('af-saved-chip', $html);
+    }
+
+    #[Test]
+    public function the_fit_class_follows_the_option(): void
+    {
+        $this->assertStringContainsString('af-fit-contain', $this->render('<x-af-uploader wire:model="a" />'));
+        $this->assertStringContainsString('af-fit-cover', $this->render('<x-af-uploader wire:model="b" fit="cover" />'));
+        $this->assertStringContainsString('af-fit-cover', $this->render('<x-af-uploader wire:model="c" variant="circled" />'));
+    }
+
+    #[Test]
+    public function the_full_screen_preview_is_on_by_default_and_can_be_turned_off(): void
+    {
+        $on = $this->render('<x-af-uploader wire:model="photo" />');
+
+        $this->assertStringContainsString('"lightbox":true', $this->config($on));
+        $this->assertStringContainsString('af-lightbox-on', $on);
+        $this->assertStringContainsString('af-preview-btn', $on);
+
+        $off = $this->render('<x-af-uploader wire:model="photo" lightbox="false" />');
+
+        $this->assertStringContainsString('"lightbox":false', $this->config($off));
+        $this->assertStringNotContainsString('af-lightbox-on', $off);
+    }
+
+    #[Test]
+    public function the_full_screen_preview_default_comes_from_config(): void
+    {
+        config()->set('af-uploader.defaults.lightbox', false);
+
+        $this->assertStringContainsString('"lightbox":false', $this->config($this->render('<x-af-uploader wire:model="photo" />')));
+    }
+
+    #[Test]
+    public function server_limits_are_handed_to_the_browser(): void
+    {
+        config()->set('livewire.temporary_file_upload.rules', ['file', 'max:2048']);
+
+        $config = $this->config($this->render('<x-af-uploader wire:model="photo" />'));
+
+        $this->assertMatchesRegularExpression('/"serverLimits":\{"file":\d+/', $config);
+    }
 }

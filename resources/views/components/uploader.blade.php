@@ -1,13 +1,17 @@
 @props([
     'accept' => null,
+    'autoHeight' => null,
     'autoUpload' => null,
     'compress' => null,
     'convert' => null,
     'cropper' => null,
     'editor' => null,
+    'existing' => null,
+    'fit' => null,
     'height' => null,
     'isCircle' => null,
     'label' => null,
+    'lightbox' => null,
     'lockRatio' => null,
     'lossless' => null,
     'maxFiles' => null,
@@ -15,8 +19,10 @@
     'maxSize' => null,
     'maxWidth' => null,
     'multiple' => false,
+    'onRemove' => null,
     'preview' => null,
     'quality' => null,
+    'replaceLabel' => null,
     'ratio' => null,
     'showSavings' => null,
     'targetSize' => null,
@@ -41,14 +47,21 @@
     // See Support/InstanceId and AUDIT.md, CRIT-02.
     $instanceId = InstanceId::make($model ?? 'file', $attributes->get('id'));
 
+    $variant = $variant ?: config('af-uploader.defaults.variant', 'plain');
+
     $config = Options::build($instanceId, $model, [
         'accept' => $accept,
+        'autoHeight' => $autoHeight,
         'autoUpload' => $autoUpload,
         'compress' => $compress,
         'convert' => $convert,
         'cropper' => $cropper,
         'editor' => $editor,
+        'existing' => $existing,
+        'fit' => $fit,
+        'height' => $height,
         'isCircle' => $isCircle,
+        'lightbox' => $lightbox,
         'lockRatio' => $lockRatio,
         'lossless' => $lossless,
         'maxFiles' => $maxFiles,
@@ -56,18 +69,20 @@
         'maxSize' => $maxSize,
         'maxWidth' => $maxWidth,
         'multiple' => $multiple,
+        'onRemove' => $onRemove,
         'preview' => $preview,
         'quality' => $quality,
         'ratio' => $ratio,
         'showSavings' => $showSavings,
         'targetSize' => $targetSize,
         'theme' => $theme,
+        'variant' => $variant,
     ]);
 
     $config['editor']['ratios'] = (array) config('af-uploader.editor.ratios', ['1', '4/3', '3/2', '16/9', 'free']);
 
-    $variant = $variant ?: config('af-uploader.defaults.variant', 'plain');
     $label = $label ?: config('af-uploader.defaults.label', 'Drop file or click');
+    $replaceLabel = $replaceLabel ?: config('af-uploader.defaults.replace_label', 'Replace');
 
     $variantClass = match ($variant) {
         'squared' => 'af-dz-squared',
@@ -101,10 +116,10 @@
     <button
         type="button"
         class="af-clear-btn"
-        x-show="hasFiles || message"
+        x-show="canClear"
         x-cloak
         @click.stop="clear()"
-        aria-label="Remove file"
+        :aria-label="showingExisting ? 'Remove saved file' : 'Remove file'"
     >
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3">
             <line x1="18" y1="6" x2="6" y2="18" />
@@ -113,7 +128,7 @@
     </button>
 
     <div
-        class="af-dropzone {{ $variantClass }}"
+        class="af-dropzone {{ $variantClass }} af-fit-{{ $config['fit'] }} {{ $config['lightbox'] ? 'af-lightbox-on' : '' }}"
         style="{{ $style }}"
         role="button"
         tabindex="0"
@@ -123,11 +138,14 @@
             'is-busy': busy,
             'has-error': messageTone === 'error',
             'has-file': hasFiles && !uploading,
+            'is-existing': showingExisting,
+            'is-compact-box': compact,
+            'has-preview': !multiple && !!files[0]?.preview && !uploading,
             'drag-active': dragging,
         }"
-        @click="openPicker()"
-        @keydown.enter.prevent="openPicker()"
-        @keydown.space.prevent="openPicker()"
+        @click="activate()"
+        @keydown.enter.prevent="activate()"
+        @keydown.space.prevent="activate()"
         @dragover.prevent="dragging = true"
         @dragleave.prevent="dragging = false"
         @drop.prevent="onDrop($event)"
@@ -148,18 +166,26 @@
         <div class="af-file-grid" x-show="multiple && hasFiles" x-cloak x-transition.opacity.duration.200ms>
             <div class="af-file-grid-scroll">
                 <template x-for="(file, index) in files" :key="file.name + ':' + index">
-                    <div class="af-file-tile" :class="`af-kind-${file.kind}`">
+                    <div
+                        class="af-file-tile"
+                        :class="[`af-kind-${file.kind}`, { 'is-existing': file.existing, 'has-note': !!file.note }]"
+                        :title="file.note ? `${file.name} — ${file.note}` : file.name"
+                        @click="onTileClick($event, index)"
+                    >
                         <template x-if="file.preview">
                             <img :src="file.preview" :alt="file.name" class="af-tile-thumb">
                         </template>
 
                         <template x-if="!file.preview">
-                            <span class="af-tile-ext" x-text="file.name.split('.').pop()?.toUpperCase() || 'FILE'"></span>
+                            <span class="af-tile-ext" x-text="badgeFor(file)"></span>
                         </template>
+
+                        <span class="af-tile-saved" x-show="file.existing">Saved</span>
 
                         <button
                             type="button"
                             class="af-tile-remove"
+                            x-show="!file.existing || canRemoveExisting"
                             @click.stop="removeAt(index)"
                             :aria-label="`Remove ${file.name}`"
                             :title="file.name"
@@ -171,6 +197,20 @@
                         </button>
                     </div>
                 </template>
+
+                {{-- Where the next file goes; the whole box accepts drops too. --}}
+                <button
+                    type="button"
+                    class="af-tile-add"
+                    x-show="canAddMore"
+                    @click.stop="openPicker()"
+                    aria-label="Add files"
+                >
+                    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                </button>
             </div>
 
             <p class="af-file-grid-caption">
@@ -184,7 +224,15 @@
             <div class="af-preview-content">
                 <template x-if="files[0]?.preview">
                     <div class="af-preview-image {{ $isCircleVariant ? 'af-circle-mask' : '' }}">
-                        <img :src="files[0].preview" :alt="files[0].name" class="af-preview-thumb">
+                        <img
+                            :src="files[0].preview"
+                            :alt="files[0].name"
+                            class="af-preview-thumb"
+                            @load="onPreviewLoad($event)"
+                            {{-- A cached or inline image can finish before @load is bound. --}}
+                            x-init="$nextTick(() => $el.complete && onPreviewLoad({ target: $el }))"
+                            x-on:error="onPreviewError()"
+                        >
                     </div>
                 </template>
 
@@ -203,6 +251,27 @@
                         x-show="files.length === 1 && files[0]?.size && !files[0]?.savings"
                         x-text="files[0]?.size"
                     ></p>
+
+                    {{--
+                        Inline only (hidden elsewhere by CSS): progress inside
+                        the row, so the file stays readable while it uploads
+                        instead of vanishing behind a blurred overlay.
+                    --}}
+                    <div class="af-inline-progress" x-show="uploading" x-cloak>
+                        <span class="af-inline-track">
+                            <span class="af-inline-fill" :style="`width: ${progress}%`"></span>
+                        </span>
+                        <span class="af-inline-percent" x-text="`${progress}%`"></span>
+                        <button type="button" class="af-inline-cancel" @click.stop="cancel()" aria-label="Cancel upload" title="Cancel upload">
+                            <svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18" />
+                                <line x1="6" y1="6" x2="18" y2="18" />
+                            </svg>
+                        </button>
+                    </div>
+
+                    {{-- Why the file went up unprocessed (e.g. HEIC in Chrome). --}}
+                    <p class="af-preview-note" x-show="files[0]?.note" x-cloak x-text="files[0]?.note"></p>
 
                     {{--
                         Only rendered when the caller passed show-savings and the
@@ -228,6 +297,9 @@
                 </div>
             </div>
         </div>
+
+        {{-- Tells the stored file apart from one picked just now. --}}
+        <span class="af-saved-chip" x-show="!multiple && showingExisting && !uploading" x-cloak>Saved</span>
 
         {{-- Resting hint: sits above the preview instead of covering it --}}
         <div class="af-ready-pill" x-show="messageTone === 'ready' && !uploading && !busy" x-cloak x-text="message"></div>
@@ -278,10 +350,58 @@
             </template>
 
             <template x-if="message && !uploading && !busy">
-                <div class="af-status-card" :class="`af-state-${messageTone}`" role="status">
-                    <span class="af-status-message" x-text="message"></span>
+                <div class="af-status-card" :class="`af-state-${messageTone}`" :role="messageTone === 'error' ? 'alert' : 'status'">
+                    <span class="af-status-icon" aria-hidden="true">
+                        <svg x-show="messageTone === 'error'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
+                            <circle cx="12" cy="12" r="9.25" />
+                            <line x1="12" y1="7.5" x2="12" y2="12.75" />
+                            <line x1="12" y1="16.25" x2="12" y2="16.3" />
+                        </svg>
+                        <svg x-show="messageTone === 'success'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="9.25" />
+                            <path d="M8 12.5l2.75 2.75L16 9.75" />
+                        </svg>
+                        <svg x-show="messageTone !== 'error' && messageTone !== 'success'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round">
+                            <circle cx="12" cy="12" r="9.25" />
+                            <line x1="12" y1="11" x2="12" y2="16.5" />
+                            <line x1="12" y1="7.75" x2="12" y2="7.8" />
+                        </svg>
+                    </span>
+                    <span class="af-status-message" x-text="message" :title="message"></span>
                 </div>
             </template>
+        </div>
+
+        {{--
+            Replacing a single file. The whole box is clickable and droppable
+            too; this makes that discoverable, since a filled dropzone no
+            longer looks like one.
+        --}}
+        <div class="af-action-bar" x-show="canReplace" x-cloak>
+            {{-- Full-screen view; the picture itself opens it too. --}}
+            <button
+                type="button"
+                class="af-action-btn af-preview-btn"
+                x-show="canPreview"
+                @click.stop="openPreview(0)"
+                aria-label="View full screen"
+                title="View full screen"
+            >
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                </svg>
+            </button>
+
+            <button
+                type="button"
+                class="af-action-btn af-replace-btn"
+                @click.stop="openPicker()"
+            >
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.25" aria-hidden="true">
+                    <path d="M12 15V3m0 0l4 4m-4-4L8 7m-4 11v3h16v-3" />
+                </svg>
+                <span>{{ $replaceLabel }}</span>
+            </button>
         </div>
 
         {{-- Manual upload trigger; only reachable when auto-upload is off --}}
@@ -314,6 +434,20 @@
         >
     </div>
 </div>
+
+{{--
+    The root above is wire:ignore, so Livewire never touches it again after the
+    first render. This sibling is morphed normally; the component watches it so
+    a saved file that changes server-side (after save, say) shows up, and reads
+    the server's validation message from it when an upload fails.
+--}}
+<span
+    hidden
+    data-uploader-sync="{{ $instanceId }}"
+    data-value="{{ json_encode($config['existing']) }}"
+    {{-- The server's reason when an upload fails; Livewire hands the JS none. --}}
+    data-error="{{ $model && isset($errors) ? $errors->first($wireModel->name()) : '' }}"
+></span>
 
 {{--
     $errors is shared onto views by the session error middleware. An anonymous

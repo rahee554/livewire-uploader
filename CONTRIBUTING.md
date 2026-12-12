@@ -66,25 +66,78 @@ Point a Laravel app's `composer.json` at your clone:
 
 ```json
 "repositories": [
-    { "type": "path", "url": "../livewire-uploader" }
+    { "type": "path", "url": "../livewire-uploader", "options": { "symlink": true } }
 ]
 ```
 
 ```bash
 composer require artflow-studio/uploader:*
 php artisan af-uploader:install
+php artisan storage:link
 ```
 
-Composer symlinks the package, so edits are live. After changing anything under
-`resources/css` or `resources/js`, re-publish:
+Composer symlinks the package, so PHP and Blade edits are live. The CSS and JS
+are served from the app's `public/vendor/af-uploader`, which is a *copy* — either
+re-publish after every change:
 
 ```bash
 php artisan af-uploader:publish --force
 ```
 
+or, better, link those two folders back to your clone once and forget about it:
+
+```bash
+# macOS / Linux, from the app root
+mkdir -p public/vendor/af-uploader
+ln -s ../../../../livewire-uploader/resources/css public/vendor/af-uploader/css
+ln -s ../../../../livewire-uploader/resources/js  public/vendor/af-uploader/js
+```
+
+```powershell
+# Windows (junctions need no admin rights), from the app root
+New-Item -ItemType Directory -Force public\vendor\af-uploader
+New-Item -ItemType Junction -Path public\vendor\af-uploader\css -Target ..\livewire-uploader\resources\css
+New-Item -ItemType Junction -Path public\vendor\af-uploader\js  -Target ..\livewire-uploader\resources\js
+```
+
+Add `/public/vendor/af-uploader` to the app's `.gitignore` so the links are never
+committed.
+
 Then open `/af-uploader/testbed` — every configuration the component supports on
 one page. Add a panel there for whatever you are working on; it is the fastest
 way to check a change against the other variants.
+
+### Reproducing with the simulations
+
+The testbed's **Simulations** panel drives the real uploaders, so most bugs can
+be reproduced without hunting for the right file:
+
+| Control | Use it for |
+| --- | --- |
+| Inject → *Landscape / Portrait / Square / 3 images* | Generated PNGs, by picker or drag and drop, into any uploader. |
+| Inject → *PDF*, *HEIC photo*, *Corrupt JPG* | Non-image icons, and files the browser cannot decode. |
+| Inject → *13 MB file*, *.exe file* | Client and server size limits; blocked types. |
+| Network → *Slow upload* / *Fail next upload* | Progress UI, cancelling, failure messages. |
+| Server → *Swap / Clear / Restore saved cover*, *Drop pending* | Saved-file sync with Livewire. |
+| Scenario buttons | Replace-and-save, slow-then-cancel, failed upload, end to end. |
+
+Everything is scriptable from the console or a browser test:
+
+```js
+afSim.inject('af-cover', 'heic', 'drop');
+afSim.slowMs = 4000;
+afSim.failNext = true;
+Alpine.$data(document.querySelector('[wire\\:key="af-cover"]'));   // instance state
+```
+
+### Checking a UI change
+
+Before calling a visual change done, look at it in:
+
+- light **and** dark (the testbed's *Host theme* buttons),
+- the `plain`, `inline` and `circled` variants and a `multiple` grid,
+- an empty box, a picked file, an uploading file (*Slow upload*), an error, and a
+  saved file — not only the state you were working on.
 
 ### Before opening a pull request
 
@@ -112,9 +165,9 @@ URI, why `@entangle` cannot be used in an anonymous component. If your change
 involves a constraint the next reader will not guess, write it down. Please do
 not add comments that restate the code.
 
-**Public API changes need a note.** New props go in the README table and
-`config/uploader.php`. Anything breaking goes in `docs/CHANGELOG.md` under
-Breaking, with the upgrade step spelled out.
+**Public API changes need a note.** New props go in the README table,
+`config/uploader.php` and the skill (see below). Anything breaking goes in
+`docs/CHANGELOG.md` under Breaking, with the upgrade step spelled out.
 
 ### Things worth knowing before you dig in
 
@@ -129,6 +182,32 @@ Breaking, with the upgrade step spelled out.
 - Every class is namespaced `af-*`, and colours come from `--af-*` custom
   properties. A rule that styles a bare element selector will leak into the host
   application.
+
+---
+
+## Working with AI assistants
+
+The repository carries three files for AI tools. Keep them true when you change
+behaviour:
+
+| File | Audience |
+| --- | --- |
+| [`AGENTS.md`](AGENTS.md) (imported by `CLAUDE.md`) | Agents working **on this package**: the map, the commands, the traps. |
+| [`skills/af-uploader-development/SKILL.md`](skills/af-uploader-development/SKILL.md) | Agents working in an **app that uses** the package. Read from GitHub by skill installers. |
+| `resources/boost/skills/af-uploader-development/SKILL.md` | The same skill, shipped in the package so Laravel Boost installs it. |
+
+The two `SKILL.md` files must be identical — edit one and copy it over the
+other. `tests/Unit/SkillFilesTest.php` fails if they drift.
+
+---
+
+## Releasing
+
+1. Bump `version` in `composer.json`.
+2. Move the notes into a dated section of `docs/CHANGELOG.md`.
+3. `composer lint && composer test`.
+4. Tag `vX.Y.Z` on `main` and push the tag; Packagist picks it up.
+5. Remind users in the release notes to run `php artisan af-uploader:publish --force`.
 
 ---
 

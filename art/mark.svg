@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-labelledby="t">
+  <title id="t">ArtFlow Uploader</title>
+  <defs>
+    <linearGradient id="afm-tile" x1="8" y1="8" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset=".55" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="afm-shine" x1="64" y1="8" x2="64" y2="72" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Tile -->
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#afm-tile)"/>
+  <rect x="6" y="6" width="116" height="116" rx="30" fill="url(#afm-shine)"/>
+
+  <!-- Dropzone -->
+  <rect x="27" y="27" width="74" height="74" rx="17" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="3.5" stroke-dasharray="7 6.5" stroke-linecap="round"/>
+
+  <!-- Crop corners: the editor -->
+  <path d="M20 40V30a10 10 0 0 1 10-10h10M88 20h10a10 10 0 0 1 10 10v10M108 88v10a10 10 0 0 1-10 10H88M40 108H30a10 10 0 0 1-10-10V88" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Upload arrow -->
+  <path d="M64 82V47M50 60l14-14 14 14" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M48 89h32" fill="none" stroke="#fff" stroke-opacity=".9" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

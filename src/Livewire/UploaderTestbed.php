@@ -70,6 +70,21 @@ class UploaderTestbed extends Component
     /** @var array<int, mixed> */
     public array $loopFiles = [null, null, null];
 
+    /** A replacement for the saved cover, while one is being picked. */
+    public $cover;
+
+    /** Same saved cover, shown in a fixed-height box with no remove. */
+    public $coverReplaceOnly;
+
+    /** The saved cover: what the page would read off a model. */
+    public ?string $savedCover = null;
+
+    /** @var array<int, mixed> */
+    public array $album = [];
+
+    /** @var list<string> */
+    public array $savedAlbum = [];
+
     /** Bumped to force a re-render, so ids can be checked for stability. */
     public int $renders = 0;
 
@@ -78,6 +93,106 @@ class UploaderTestbed extends Component
 
     /** @var list<string> */
     public array $errors = [];
+
+    public function mount(): void
+    {
+        $this->savedCover = self::placeholder('Certificate background', 1600, 1130, '#0f766e');
+        $this->savedAlbum = [
+            self::placeholder('Saved 1', 800, 800, '#7c3aed'),
+            self::placeholder('Saved 2', 800, 800, '#db2777'),
+        ];
+    }
+
+    /** Store the replacement and make it the saved cover. */
+    public function saveCover(): void
+    {
+        if (! $this->cover) {
+            return;
+        }
+
+        // A disk-relative path, as a model column would hold it. The
+        // uploader resolves it to a URL itself.
+        $this->savedCover = $this->storeUpload($this->cover, 'testbed');
+        $this->cover = null;
+    }
+
+    /** Called by the uploader's on-remove with the value it was given. */
+    public function removeSavedCover(string $value): void
+    {
+        if ($value === $this->savedCover) {
+            $this->savedCover = null;
+        }
+    }
+
+    /*
+     * Server-side simulations: change what the page passes as existing, or
+     * the bound property, without touching the uploader, so its sync with
+     * Livewire can be watched.
+     */
+
+    public function simulateSwapSavedCover(): void
+    {
+        $palette = ['#b45309', '#1d4ed8', '#be123c', '#15803d', '#6d28d9'];
+
+        $this->savedCover = self::placeholder(
+            'Changed on the server',
+            1600,
+            900,
+            $palette[array_rand($palette)],
+        );
+    }
+
+    public function simulateClearSavedCover(): void
+    {
+        $this->savedCover = null;
+    }
+
+    public function simulateRestoreSavedCover(): void
+    {
+        $this->savedCover = self::placeholder('Certificate background', 1600, 1130, '#0f766e');
+    }
+
+    public function simulateDropPendingCover(): void
+    {
+        if ($this->cover) {
+            $this->discardUpload('cover');
+        }
+    }
+
+    public function saveAlbum(): void
+    {
+        [$stored] = $this->storeUploads($this->album, 'testbed');
+
+        $this->savedAlbum = [...$this->savedAlbum, ...$stored];
+
+        $this->album = [];
+    }
+
+    public function removeFromAlbum(string $value): void
+    {
+        $this->savedAlbum = array_values(array_filter($this->savedAlbum, fn (string $item) => $item !== $value));
+    }
+
+    /** A self-contained stand-in image, so the page needs no fixtures. */
+    private static function placeholder(string $text, int $width, int $height, string $colour): string
+    {
+        $svg = sprintf(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="%1$d" height="%2$d" viewBox="0 0 %1$d %2$d">'
+            .'<rect width="100%%" height="100%%" fill="#f8fafc"/>'
+            .'<rect x="24" y="24" width="%3$d" height="%4$d" fill="none" stroke="%5$s" stroke-width="18"/>'
+            .'<text x="50%%" y="50%%" font-family="Georgia,serif" font-size="%6$d" fill="%5$s" text-anchor="middle" dominant-baseline="middle">%7$s</text>'
+            .'</svg>',
+            $width,
+            $height,
+            $width - 48,
+            $height - 48,
+            $colour,
+            (int) round($width / 14),
+            e($text),
+        );
+
+        return 'data:image/svg+xml;charset=utf-8,'.rawurlencode($svg);
+    }
 
     public function rerender(): void
     {

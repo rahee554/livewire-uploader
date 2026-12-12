@@ -2,6 +2,9 @@
 
 namespace ArtflowStudio\FileUploader\Support;
 
+use Illuminate\Contracts\Support\Arrayable;
+use Illuminate\Support\Facades\Storage;
+
 /**
  * The single place where package config and component props are merged,
  * normalised and cast.
@@ -86,6 +89,38 @@ final class Options
                     self::pick($props, ['compress']) ?? ($image['compress'] ?? null)
                 ),
             ],
+
+            // Files that are already saved, shown until the person picks a
+            // replacement. Without this the host page had to draw its own
+            // preview above an empty dropzone.
+            'existing' => self::existing(self::pick($props, ['existing'])),
+
+            // A Livewire method called with the file's URL when a saved file is
+            // removed. With none, saved files can be replaced but not removed,
+            // because hiding them would only pretend to delete them.
+            'onRemove' => self::methodName(self::pick($props, ['onRemove'])),
+
+            // What the server will refuse anyway, so the browser can say why
+            // before sending rather than after a generic failure.
+            'serverLimits' => ServerLimits::resolve(),
+
+            // Full-screen viewer for picked and saved pictures.
+            'lightbox' => self::bool(
+                self::pick($props, ['lightbox']),
+                (bool) ($defaults['lightbox'] ?? true)
+            ),
+
+            'fit' => self::fit(
+                self::pick($props, ['fit']) ?? ($defaults['fit'] ?? null),
+                $circle || ($props['variant'] ?? null) === 'circled'
+            ),
+
+            // Grow the box to the picture's own proportions. Only when the
+            // caller left the height alone and picked no shaped variant.
+            'autoHeight' => self::bool(self::pick($props, ['autoHeight']), true)
+                && empty($props['height'])
+                && in_array($props['variant'] ?? 'plain', [null, '', 'plain'], true)
+                && ! $circle,
 
             'editor' => [
                 'enabled' => $editorEnabled,
@@ -232,6 +267,152 @@ final class Options
         }
 
         return (bool) $value;
+    }
+
+    /**
+     * Normalise already-saved files into display entries.
+     *
+     * Accepts a URL, a path relative to the configured disk, a list of
+     * either, or arrays carrying url / path / name / size keys. Anything
+     * that is neither a usable URL nor a path is dropped.
+     *
+     * Each entry keeps the value it was built from, so on-remove can hand
+     * the host back exactly what it passed in (a path, usually) rather than
+     * the URL derived from it.
+     *
+     * @return list<array{url: string, value: string, name: string, size: string|null}>
+     */
+    public static function existing(mixed $value): array
+    {
+        if ($value instanceof Arrayable) {
+            $value = $value->toArray();
+        }
+
+        if ($value === null || $value === '' || $value === false || $value === []) {
+            return [];
+        }
+
+        // A single descriptor, e.g. ['url' => ..., 'name' => ...].
+        if (is_array($value) && (isset($value['url']) || isset($value['path']))) {
+            $value = [$value];
+        }
+
+        $items = is_array($value) ? array_values($value) : [$value];
+        $entries = [];
+
+        foreach ($items as $item) {
+            $url = null;
+            $name = null;
+            $size = null;
+
+            if (is_string($item)) {
+                $url = $item;
+            } elseif (is_array($item)) {
+                $url = $item['url'] ?? $item['path'] ?? null;
+                $name = isset($item['name']) ? (string) $item['name'] : null;
+                $size = isset($item['size']) ? (string) $item['size'] : null;
+            }
+
+            $value = is_string($url) ? $url : null;
+            $url = $value !== null ? self::resolveUrl($value) : null;
+
+            if ($url === null) {
+                continue;
+            }
+
+            $entries[] = [
+                'url' => $url,
+                'value' => $value,
+                'name' => $name ?: self::nameFromUrl($url),
+                'size' => $size,
+            ];
+        }
+
+        return $entries;
+    }
+
+    /** The last path segment, or a generic label for inline data. */
+    private static function nameFromUrl(string $url): string
+    {
+        if (str_starts_with($url, 'data:') || str_starts_with($url, 'blob:')) {
+            return 'Saved file';
+        }
+
+        return rawurldecode(basename((string) parse_url($url, PHP_URL_PATH))) ?: 'Saved file';
+    }
+
+    /**
+     * Turn a stored path into a URL the browser can load. Absolute URLs,
+     * root-relative paths, data: and blob: URLs pass through untouched.
+     */
+    private static function resolveUrl(string $value): ?string
+    {
+        $value = trim($value);
+
+        if ($value === '') {
+            return null;
+        }
+
+        if (preg_match('#^(https?:)?//#i', $value) || str_starts_with($value, '/')
+            || str_starts_with($value, 'data:') || str_starts_with($value, 'blob:')) {
+            return $value;
+        }
+
+        $disk = (string) config('af-uploader.disk', 'public');
+
+        try {
+            $url = Storage::disk($disk)->url($value);
+        } catch (\Throwable) {
+            $url = asset($value);
+        }
+
+        return self::sameOriginRelative($url);
+    }
+
+    /**
+     * Drop the scheme and host from a URL on the application's own host.
+     *
+     * Disk URLs are built from APP_URL, which in local development often
+     * names a different port than the one actually serving the page (artisan
+     * serve, Herd, a Vite proxy). A root-relative URL loads either way.
+     * URLs on any other host, such as a CDN or S3, pass through untouched.
+     */
+    private static function sameOriginRelative(string $url): string
+    {
+        $appHost = parse_url((string) config('app.url'), PHP_URL_HOST);
+        $urlHost = parse_url($url, PHP_URL_HOST);
+
+        if (! $appHost || ! $urlHost || strcasecmp($appHost, $urlHost) !== 0) {
+            return $url;
+        }
+
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $query = parse_url($url, PHP_URL_QUERY);
+
+        return ($path !== '' ? $path : '/').($query ? '?'.$query : '');
+    }
+
+    /**
+     * How a preview fills the dropzone. contain shows the whole picture;
+     * cover fills the box and crops. Round shapes always cover.
+     */
+    private static function fit(mixed $value, bool $round): string
+    {
+        $fit = strtolower(trim((string) $value));
+
+        if (in_array($fit, ['cover', 'contain'], true)) {
+            return $fit;
+        }
+
+        return $round ? 'cover' : 'contain';
+    }
+
+    /** Accept only something that can be a PHP method name. */
+    private static function methodName(mixed $value): ?string
+    {
+        $name = trim((string) $value);
+
+        return preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $name) ? $name : null;
     }
 
     private static function format(mixed $value): ?string

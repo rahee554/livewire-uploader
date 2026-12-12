@@ -16,5 +16,6 @@
 - [ ] `composer test` passes
 - [ ] `composer lint` passes
 - [ ] A test covers this — one that fails without the change, for a bug fix
-- [ ] New props are in the README table and `config/uploader.php`
+- [ ] New props are in the README table, `config/uploader.php` and `SKILL.md` (both copies)
+- [ ] UI changes checked on the testbed in light and dark, across variants
 - [ ] Anything breaking is in `docs/CHANGELOG.md` with the upgrade step

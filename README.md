@@ -1,3 +1,14 @@
+<p align="center">
+  <img src="art/logo.svg" alt="ArtFlow Uploader" width="640">
+</p>
+
+<p align="center">
+  <img alt="PHP 8.2+" src="https://img.shields.io/badge/PHP-8.2%2B-777bb4?style=flat-square">
+  <img alt="Laravel 11 · 12 · 13" src="https://img.shields.io/badge/Laravel-11%20%C2%B7%2012%20%C2%B7%2013-ff2d20?style=flat-square">
+  <img alt="Livewire 3 · 4" src="https://img.shields.io/badge/Livewire-3%20%C2%B7%204-fb70a9?style=flat-square">
+  <img alt="MIT" src="https://img.shields.io/badge/license-MIT-3b82f6?style=flat-square">
+</p>
+
 # ArtFlow Uploader
 
 A Livewire file uploader with a built-in image editor, client-side re-encoding,
@@ -7,6 +18,15 @@ and genuine per-instance isolation.
 <x-af-uploader wire:model="photo" editor ratio="16/9" convert="webp" />
 ```
 
+- **Shows what is already saved.** Pass `existing` and the stored image appears
+  in the box with a Replace button — no hand-built preview above an empty
+  dropzone. It follows the server after you save.
+- **Says why an upload failed** — the size and the server limit, the server's
+  validation message, a dropped connection — instead of "Upload failed".
+- **Full-screen preview.** Click a picture, or its expand button, to open it in
+  a built-in lightbox: zoom with the wheel, pinch or double-tap, pan, arrow or
+  swipe through a gallery, thumbnails, download, real full screen. No extra
+  dependency; it loads only when first opened.
 - **Crop, rotate, zoom** in a canvas editor that opens over the page.
 - **Re-encodes before uploading** — convert to WebP, cap the dimensions, or aim
   for a target file size. The network only ever carries the final bytes.
@@ -17,7 +37,7 @@ and genuine per-instance isolation.
   leaves behind.
 - **No build step.** Plain ES modules and one stylesheet.
 
-Requires PHP 8.2+, Laravel 11 or 12, Livewire 3 or 4.
+Requires PHP 8.2+, Laravel 11, 12 or 13, Livewire 3 or 4.
 
 ---
 
@@ -78,6 +98,12 @@ override per uploader.
 | `width` / `height` | string | `null` | Bare numbers become pixels; units pass through. |
 | `preview` | bool | `true` | Show a thumbnail once a file is picked. |
 | `show-savings` | bool | `false` | Report `1.4 MB → 220 KB (−84%)` after re-encoding. |
+| `existing` | string \| array | `null` | Files already saved: a URL, a disk path, or a list of either (see below). |
+| `on-remove` | string | `null` | Livewire method called to delete a saved file. Without it, saved files can be replaced but not removed. |
+| `fit` | string | `contain` | `contain` shows the whole picture; `cover` fills and crops. Round shapes always cover. |
+| `auto-height` | bool | `true` | An unsized plain uploader grows to the picture's proportions, up to `--af-preview-max-height` (360px). |
+| `replace-label` | string | `Replace` | Text on the Replace button over a filled single-file uploader. |
+| `lightbox` | bool | `true` | Open pictures full screen on click. With `false`, clicking a filled box opens the file picker as before. |
 
 ### Image processing
 
@@ -121,6 +147,98 @@ Booleans accept `true`/`false`, `"true"`/`"false"`, `1`/`0`, or the bare
 attribute (`<x-af-uploader multiple />`).
 
 ---
+
+## Showing a file that is already saved
+
+Pass what is stored to `existing`. The uploader shows it in place, marked
+**Saved**, with a **Replace** button; picking or dropping a new file replaces
+it, and clearing that new file puts the saved one back.
+
+```blade
+<x-af-uploader
+    wire:model="background"
+    :existing="$certificate->background_path"
+    on-remove="removeBackground"
+    accept="image/*"
+/>
+```
+
+```php
+public $background;            // the new upload, if any
+
+public function save(): void
+{
+    if ($this->background) {
+        $this->certificate->update([
+            'background_path' => $this->storeUpload($this->background, 'certificates'),
+        ]);
+
+        $this->background = null;   // the uploader now shows the newly saved file
+    }
+}
+
+public function removeBackground(string $path): void
+{
+    Storage::disk('public')->delete($path);
+    $this->certificate->update(['background_path' => null]);
+}
+```
+
+- `existing` takes a disk-relative path (resolved through `af-uploader.disk`), an
+  absolute URL, or a list of either. Arrays with `url` or `path` and optional
+  `name` / `size` keys are accepted too; with `multiple`, saved files appear as
+  tiles ahead of new ones.
+- `on-remove` receives back **exactly the value you passed in** — the path, not
+  the URL derived from it.
+- The uploader follows `existing` as it changes on the server, so after `save()`
+  it shows the new file without a reload.
+- URLs on your own host are emitted root-relative (`/storage/...`), so previews
+  load even when `APP_URL` names a different port than the one serving the page.
+
+---
+
+## When an upload fails
+
+The uploader says why, rather than "Upload failed":
+
+| Situation | What the person sees |
+| --- | --- |
+| Over the server's limit | `photo.jpg is 13 MB. The server accepts files up to 2.0 MB.` — checked *before* sending, against Livewire's `temporary_file_upload.rules` `max:` (12 MB by default), PHP's `upload_max_filesize`, and `post_max_size` for several files at once. The setting to change is logged to the console. |
+| Server validation (422) | The server's own message, e.g. `The background field must be an image.` |
+| Request failed (connection, 413 from the web server, expired session, 500) | That the upload didn't reach the server, and what to try. |
+| Offline | `You're offline. Reconnect and try again.` |
+
+A file that fails leaves the box, so it is never mistaken for an uploaded one,
+and any saved file comes back.
+
+**"Could not be decoded" only ever affected some files.** Re-encoding needs the
+browser to read the image, and Chrome, Edge and Firefox cannot read HEIC/HEIF
+(iPhone photos), TIFF, PSD or camera RAW. Those files are now sent unoptimised
+with a note saying why, instead of being rejected. The editor still needs to
+read the image to crop it, so there the message names the format and how to
+convert it.
+
+---
+
+## Full-screen preview
+
+Click a picture to see it full screen: the single preview, any gallery tile, or
+the expand button beside **Replace**. In a gallery every picture in that
+uploader is reachable from the viewer. Nothing extra to install; the viewer is
+loaded the first time it opens.
+
+| Action | Mouse / keyboard | Touch |
+| --- | --- | --- |
+| Zoom | Wheel, double-click, `+` / `-`, `0` to reset | Pinch, double-tap |
+| Pan when zoomed | Drag | Drag |
+| Next / previous | `→` / `←`, side arrows, thumbnails | Swipe left / right |
+| Full screen | `f` or the expand button | Expand button |
+| Close | `Esc`, close button, click the backdrop | Swipe down, tap the backdrop |
+
+Focus stays inside the viewer while it is open and returns to the uploader
+when it closes. Turn it off with `lightbox="false"` (one uploader) or
+`'lightbox' => false` under `defaults` in `config/af-uploader.php`; clicking a
+filled box then opens the file picker instead.
 
 ## Examples
 
@@ -218,6 +336,8 @@ ancestor will catch them.
 | `af-uploader:uploaded` | `{ id, model }` |
 | `af-uploader:failed` | `{ id, model, error }` |
 | `af-uploader:cleared` | `{ id, model }`, plus `file` when a single tile was removed |
+| `af-uploader:removed` | `{ id, model, url, value, existing: true }` when a saved file is removed |
+| `af-uploader:preview` | `{ id, model, index }` when the full-screen preview opens |
 
 To clear an uploader from outside it, dispatch `af-uploader:clear` at it:
 
@@ -288,6 +408,33 @@ In `local` and `testing`, `/af-uploader/testbed` renders every configuration on
 one page — useful for checking a theme override or reproducing a bug. Control it
 with `af-uploader.testbed.enabled`; set it to `false` to remove the route
 entirely.
+
+Its **Simulations** panel drives the real uploaders without a file dialog:
+
+- **Inject** generated landscape / portrait / square images, a PDF, a HEIC
+  photo, a corrupt JPG, an oversized file or a blocked `.exe` into any uploader,
+  by picker or by drag and drop.
+- **Network**: throttle uploads to four seconds (to watch progress or cancel) or
+  fail the next one.
+- **Server**: swap, clear or restore the saved file, or drop a pending upload,
+  to watch the uploader follow Livewire.
+- **Scenarios**: replace-and-save, slow upload then cancel, failed upload.
+- An event log of every `af-uploader:*` event.
+
+The same helpers are scriptable from a browser test: `window.afSim.inject('af-cover', 'heic')`.
+
+---
+
+## AI assistants
+
+An agent skill teaches AI assistants how to use the uploader correctly — the
+saved-file pattern, storing uploads, and diagnosing failed uploads.
+
+| Where | For |
+| --- | --- |
+| [`skills/af-uploader-development/SKILL.md`](skills/af-uploader-development/SKILL.md) | Installing from GitHub with a skills installer, or copying by hand into your agent's skills folder (for Claude Code, `.claude/skills/`). |
+| `resources/boost/skills/af-uploader-development/SKILL.md` | [Laravel Boost](https://laravel.com/docs/boost) installs it automatically on `php artisan boost:install` / `boost:update`. |
+| [`AGENTS.md`](AGENTS.md) | Agents working on the package itself. |
 
 ---
 

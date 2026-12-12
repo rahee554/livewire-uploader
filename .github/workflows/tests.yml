@@ -15,13 +15,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.2', '8.3', '8.4']
-        laravel: [11, 12]
+        php: ['8.2', '8.3', '8.4', '8.5']
+        laravel: [11, 12, 13]
         livewire: [3, 4]
         exclude:
           # Livewire 4 requires Laravel 12.
           - laravel: 11
             livewire: 4
+          # Laravel 13 requires PHP 8.3.
+          - laravel: 13
+            php: '8.2'
+          # Laravel 11 predates PHP 8.5.
+          - laravel: 11
+            php: '8.5'
 
     name: PHP ${{ matrix.php }} · Laravel ${{ matrix.laravel }} · Livewire ${{ matrix.livewire }}
 

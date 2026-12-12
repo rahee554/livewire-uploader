@@ -1,4 +1,4 @@
-import { fileKind, formatBytes, isDisplayableImage, matchesAccept } from "./files.js";
+import { extensionOf, fileKind, formatBytes, isDisplayableImage, matchesAccept } from "./files.js";
 import { resolveBudget, transcode } from "./transcode.js";
 
 /**
@@ -11,6 +11,15 @@ async function loadEditor() {
     editorModule ??= import("../editor/ImageEditor.js").then((module) => module.default);
 
     return editorModule;
+}
+
+/** The full-screen viewer, fetched the first time someone opens a picture. */
+let lightboxModule = null;
+
+async function loadLightbox() {
+    lightboxModule ??= import("../lightbox/Lightbox.js").then((module) => module.default);
+
+    return lightboxModule;
 }
 
 /**
@@ -44,7 +53,16 @@ export function createUploader(options, entangled = null) {
         entangled,
 
         // ------------------------------------------------------------- state
-        files: [],          // [{ name, size, preview, kind }]
+        files: [],          // [{ name, size, preview, kind, existing? }]
+
+        /**
+         * Files already saved server-side, passed in with existing="...".
+         * Shown whenever nothing new has been picked, and shown again when a
+         * replacement is cleared, because the saved file is still there.
+         */
+        existing: [],
+        existingSource: "",
+        existingObserver: null,
         pending: [],        // File objects waiting for a manual upload
         uploading: false,
         progress: 0,
@@ -71,7 +89,12 @@ export function createUploader(options, entangled = null) {
         // ------------------------------------------------------------- setup
 
         init() {
+            this.existing = this.describeExisting(this.options.existing);
+            this.existingSource = JSON.stringify(this.options.existing || []);
+
             this.syncFromModel(this.entangled);
+            this.showExisting();
+            this.watchExisting();
 
             // Livewire is the source of truth: when the property changes
             // server-side (a reset, a validation failure, a programmatic set)
@@ -90,6 +113,45 @@ export function createUploader(options, entangled = null) {
             this.releaseUrls();
             clearTimeout(this.messageTimer);
             this.resizeObserver?.disconnect();
+            this.existingObserver?.disconnect();
+        },
+
+        /**
+         * Follow the saved files as the server changes them.
+         *
+         * The component root is wire:ignore, so the value is mirrored onto a
+         * sibling marker that Livewire does morph. Its parent is observed
+         * rather than the marker itself, since a morph may swap the node.
+         */
+        watchExisting() {
+            const parent = this.$el.parentElement;
+            if (!parent || typeof MutationObserver === "undefined") return;
+
+            const selector = `[data-uploader-sync="${this.id}"]`;
+
+            this.existingObserver = new MutationObserver(() => {
+                const marker = parent.querySelector(selector);
+                const source = marker?.dataset.value;
+
+                if (source === undefined || source === this.existingSource) return;
+
+                this.existingSource = source;
+
+                try {
+                    this.existing = this.describeExisting(JSON.parse(source));
+                } catch {
+                    return;
+                }
+
+                this.refreshExisting();
+            });
+
+            this.existingObserver.observe(parent, {
+                subtree: true,
+                childList: true,
+                attributes: true,
+                attributeFilter: ["data-value"],
+            });
         },
 
         watchSize() {
@@ -114,6 +176,94 @@ export function createUploader(options, entangled = null) {
 
         get hasFiles() {
             return this.files.length > 0;
+        },
+
+        /** Anything picked in this session, as opposed to already saved. */
+        get hasLocal() {
+            return this.files.some((file) => !file.existing);
+        },
+
+        get showingExisting() {
+            return this.hasFiles && !this.hasLocal;
+        },
+
+        /** Saved files can only be removed when the host says how. */
+        get canRemoveExisting() {
+            return !!this.options.onRemove;
+        },
+
+        get canClear() {
+            if (this.uploading) return false;
+            if (this.message && this.messageTone !== "ready") return true;
+            if (this.hasLocal) return true;
+
+            return this.showingExisting && this.canRemoveExisting && !this.multiple;
+        },
+
+        /** Whether anything in the box can be shown full screen. */
+        get canPreview() {
+            return !!this.options.lightbox && this.files.some((file) => file.preview);
+        },
+
+        // ---------------------------------------------------------- preview
+
+        /**
+         * A click (or Enter) on the box.
+         *
+         * A single picture opens full screen — it looks like something to
+         * look at, not a button. Everything else still opens the picker;
+         * Replace stays one click away on the action bar.
+         */
+        activate() {
+            if (!this.multiple && this.files[0]?.preview && this.options.lightbox && !this.uploading && !this.busy) {
+                this.openPreview(0);
+                return;
+            }
+
+            this.openPicker();
+        },
+
+        /** A gallery tile: pictures open full screen; others fall through to the picker. */
+        onTileClick(event, index) {
+            if (!this.options.lightbox || !this.files[index]?.preview) return;
+
+            event.stopPropagation();
+            this.openPreview(index);
+        },
+
+        /**
+         * Open the viewer on files[index], with every other picture in this
+         * uploader reachable by arrow, swipe or thumbnail.
+         */
+        async openPreview(index = 0) {
+            const pictures = this.files.filter((file) => file.preview);
+            const start = Math.max(0, pictures.indexOf(this.files[index]));
+
+            if (pictures.length === 0) return;
+
+            const lightbox = await loadLightbox();
+
+            lightbox.open(
+                pictures.map((file) => ({
+                    src: file.preview,
+                    name: file.name,
+                    meta: [file.existing ? "Saved" : null, file.size || null].filter(Boolean).join(" · "),
+                })),
+                start,
+                { returnFocus: document.activeElement }
+            );
+
+            this.$dispatch("af-uploader:preview", { id: this.id, model: this.model, index: start });
+        },
+
+        get canAddMore() {
+            if (!this.multiple || this.uploading || this.busy) return false;
+
+            return !this.options.maxFiles || this.files.length < this.options.maxFiles;
+        },
+
+        get canReplace() {
+            return !this.multiple && this.hasFiles && !this.uploading && !this.busy && !this.showOverlay;
         },
 
         get awaitingUpload() {
@@ -143,6 +293,15 @@ export function createUploader(options, entangled = null) {
             const bytes = this.files.reduce((sum, file) => sum + (file.bytes || 0), 0);
 
             return bytes > 0 ? formatBytes(bytes) : "";
+        },
+
+        /** Short extension label for a file icon: PDF, DOCX, HEIC… */
+        badgeFor(file) {
+            const extension = extensionOf(file?.name || file?.url || "");
+
+            if (extension && extension.length <= 5) return extension.toUpperCase();
+
+            return (file?.kind && file.kind !== "file" ? file.kind : "file").toUpperCase();
         },
 
         // ------------------------------------------------------------ intake
@@ -175,8 +334,8 @@ export function createUploader(options, entangled = null) {
 
         openPicker() {
             if (this.uploading || this.busy) return;
-            if (this.hasFiles && !this.multiple) return;
 
+            // A single file in the box is replaced by the next pick.
             this.input?.click();
         },
 
@@ -189,7 +348,7 @@ export function createUploader(options, entangled = null) {
          */
         async accepted(candidates) {
             const limit = this.options.maxSize > 0 ? this.options.maxSize * 1024 * 1024 : 0;
-            const room = this.options.maxFiles
+            const room = this.options.maxFiles && this.multiple
                 ? this.options.maxFiles - this.files.length
                 : Infinity;
 
@@ -238,9 +397,20 @@ export function createUploader(options, entangled = null) {
 
                 if (processed.length === 0) return;
 
+                const tooLarge = this.overServerLimit(processed);
+
+                if (tooLarge) {
+                    this.fail(tooLarge);
+                    return;
+                }
+
                 this.stage(processed);
 
                 if (this.options.autoUpload) {
+                    // Processing is over; the upload reports its own state.
+                    // Staying busy through it blocked cancel() from putting
+                    // the saved file back.
+                    this.busy = false;
                     await this.upload();
                     return;
                 }
@@ -295,12 +465,17 @@ export function createUploader(options, entangled = null) {
             if (!this.multiple) this.releaseUrls();
 
             const entries = files.map((file) => ({
+                existing: false,
                 name: file.name,
                 size: formatBytes(file.size),
                 bytes: file.size,
                 kind: fileKind(file),
                 preview: this.previewFor(file),
                 savings: this.savingsFor(file),
+
+                // Why the file went up unprocessed, e.g. a HEIC this browser
+                // cannot decode. Shown under the name, never as an error.
+                note: file.afNote || null,
 
                 // Livewire's own hash for this upload, filled in once the
                 // server has it. Removing one file from a multi-file property
@@ -310,6 +485,43 @@ export function createUploader(options, entangled = null) {
 
             this.pending = this.multiple ? [...this.pending, ...files] : files;
             this.files = this.multiple ? [...this.files, ...entries] : entries;
+        },
+
+        /**
+         * The reason the server would refuse these files, or null.
+         *
+         * Checked after processing, because re-encoding usually brings a
+         * phone photo well under the limit. The person gets a plain message;
+         * the setting to change goes to the console for the developer.
+         */
+        overServerLimit(files) {
+            const limits = this.options.serverLimits || {};
+            const settings = {
+                livewire: "livewire.temporary_file_upload.rules (max:)",
+                php: "upload_max_filesize in php.ini",
+            };
+
+            if (limits.file) {
+                const big = files.find((file) => file.size > limits.file);
+
+                if (big) {
+                    console.warn(`[af-uploader] ${big.name} (${formatBytes(big.size)}) exceeds ${settings[limits.fileSource] || "the server upload limit"} (${formatBytes(limits.file)}).`);
+
+                    return `${big.name} is ${formatBytes(big.size)}. The server accepts files up to ${formatBytes(limits.file)}.`;
+                }
+            }
+
+            const total = files.reduce((sum, file) => sum + file.size, 0);
+
+            if (limits.request && total > limits.request) {
+                console.warn(`[af-uploader] ${formatBytes(total)} in one request exceeds post_max_size in php.ini (${formatBytes(limits.request)}).`);
+
+                return files.length > 1
+                    ? `These ${files.length} files total ${formatBytes(total)}, over the ${formatBytes(limits.request)} the server accepts at once. Add fewer at a time.`
+                    : `${files[0].name} is ${formatBytes(total)}. The server accepts up to ${formatBytes(limits.request)}.`;
+            }
+
+            return null;
         },
 
         /**
@@ -364,6 +576,10 @@ export function createUploader(options, entangled = null) {
 
             this.uploading = true;
             this.progress = 0;
+
+            // Forget the last failure's message so it is not read back as
+            // this one's. The morph only rewrites it if the server sets one.
+            this.marker()?.setAttribute("data-error", "");
             this.notify("Uploading…", "info", 0);
 
             const files = this.pending;
@@ -374,10 +590,15 @@ export function createUploader(options, entangled = null) {
                         this.progress = Math.round(event.detail.progress);
                     };
 
+                    // Livewire calls the cancelled callback unconditionally
+                    // when cancelUpload() runs. Leaving it out threw a
+                    // TypeError and left this promise pending for good.
+                    const onCancelled = () => reject({ cancelled: true });
+
                     if (this.multiple) {
-                        this.$wire.uploadMultiple(this.model, files, resolve, reject, onProgress);
+                        this.$wire.uploadMultiple(this.model, files, resolve, reject, onProgress, onCancelled);
                     } else {
-                        this.$wire.upload(this.model, files[0], resolve, reject, onProgress);
+                        this.$wire.upload(this.model, files[0], resolve, reject, onProgress, onCancelled);
                     }
                 });
 
@@ -392,11 +613,30 @@ export function createUploader(options, entangled = null) {
 
                 this.$dispatch("af-uploader:uploaded", { id: this.id, model: this.model });
             } catch (error) {
-                this.fail(this.errorText(error));
+                // cancel() has already reset the UI and said so.
+                if (error?.cancelled) return;
+
+                // A file that never reached the server must not sit in the
+                // box looking uploaded, hiding the saved file behind it.
+                this.uploading = false;
+                this.unstage(files.length);
+                this.fail(await this.failureReason(error));
                 this.$dispatch("af-uploader:failed", { id: this.id, model: this.model, error });
             } finally {
                 this.uploading = false;
             }
+        },
+
+        /** Drop the last `count` staged files after a failed upload. */
+        unstage(count) {
+            const dropped = this.files.splice(this.files.length - count, count);
+            dropped.forEach((entry) => this.revoke(entry.preview));
+
+            this.pending = [];
+
+            if (this.input) this.input.value = "";
+
+            this.showExisting();
         },
 
         /**
@@ -419,6 +659,7 @@ export function createUploader(options, entangled = null) {
 
             if (this.input) this.input.value = "";
 
+            this.showExisting();
             this.notify("Upload cancelled", "info");
         },
 
@@ -449,6 +690,15 @@ export function createUploader(options, entangled = null) {
         async removeAt(index) {
             if (this.uploading || index < 0 || index >= this.files.length) return;
 
+            if (this.files[index].existing) {
+                await this.removeExisting(this.files[index]);
+                return;
+            }
+
+            // The entangled array holds only new uploads, so its index skips
+            // the saved files shown ahead of them.
+            const localIndex = this.files.slice(0, index).filter((file) => !file.existing).length;
+
             const [entry] = this.files.splice(index, 1);
             this.revoke(entry.preview);
 
@@ -462,7 +712,7 @@ export function createUploader(options, entangled = null) {
             if (typeof this.$wire.discardUpload === "function") {
                 await this.$wire.discardUpload(this.model, entry.serverName);
             } else if (Array.isArray(this.entangled)) {
-                this.entangled = this.entangled.filter((_, i) => i !== index);
+                this.entangled = this.entangled.filter((_, i) => i !== localIndex);
             }
 
             this.$dispatch("af-uploader:cleared", {
@@ -479,12 +729,27 @@ export function createUploader(options, entangled = null) {
                 return;
             }
 
+            // Only a saved file is showing: the clear button means "remove it".
+            if (this.showingExisting && !this.multiple) {
+                if (this.message && this.messageTone !== "ready") {
+                    this.clearMessage();
+                } else {
+                    await this.removeExisting(this.files[0]);
+                }
+
+                return;
+            }
+
             this.releaseUrls();
             this.files = [];
             this.pending = [];
 
             if (this.input) this.input.value = "";
             this.clearMessage();
+
+            // The replacement is gone; the saved file it would have replaced
+            // is still there.
+            this.showExisting();
 
             if (!this.model) return;
 
@@ -517,16 +782,125 @@ export function createUploader(options, entangled = null) {
                 || (Array.isArray(value) && value.length === 0);
 
             if (empty) {
-                if (this.hasFiles) {
+                if (this.hasLocal) {
                     this.releaseUrls();
                     this.files = [];
                 }
+
+                this.showExisting();
                 return;
             }
 
-            if (this.hasFiles) return;
+            if (this.hasLocal) return;
 
-            this.files = this.describeStored(value);
+            const stored = this.describeStored(value);
+
+            if (stored.length > 0) this.files = stored;
+        },
+
+        // ---------------------------------------------------- saved files
+
+        describeExisting(items) {
+            return (Array.isArray(items) ? items : [])
+                .filter((item) => item && item.url)
+                .map((item) => ({
+                    existing: true,
+                    url: item.url,
+                    value: item.value ?? item.url,
+                    name: item.name || "File",
+                    size: item.size || "",
+                    bytes: 0,
+                    kind: fileKind(item.name || item.url),
+                    preview: this.options.preview && isDisplayableImage(item.url, this.accept) ? item.url : null,
+                    savings: null,
+                    serverName: null,
+                }));
+        },
+
+        /** Put the saved files back in the box when nothing new is in it. */
+        showExisting() {
+            if (this.hasLocal || this.uploading || this.busy || this.pending.length > 0) return;
+
+            this.files = this.existing.map((entry) => ({ ...entry }));
+
+            if (this.files.length === 0) this.resetAutoHeight();
+        },
+
+        /** The saved list changed server-side. */
+        refreshExisting() {
+            if (this.multiple) {
+                const local = this.files.filter((file) => !file.existing);
+                this.files = [...this.existing.map((entry) => ({ ...entry })), ...local];
+
+                return;
+            }
+
+            this.showExisting();
+        },
+
+        /**
+         * Remove a saved file through the host component's method.
+         *
+         * The file disappears straight away; the server call that actually
+         * deletes it runs behind it, and the marker sync above corrects the
+         * view if the host decides otherwise.
+         */
+        async removeExisting(entry) {
+            if (!entry || !this.canRemoveExisting) return;
+
+            this.existing = this.existing.filter((item) => item.url !== entry.url);
+            this.files = this.files.filter((file) => !(file.existing && file.url === entry.url));
+
+            if (this.files.length === 0) this.resetAutoHeight();
+
+            this.$dispatch("af-uploader:removed", {
+                id: this.id,
+                model: this.model,
+                url: entry.url,
+                value: entry.value,
+                existing: true,
+            });
+
+            const method = this.options.onRemove;
+
+            if (typeof this.$wire?.[method] === "function") {
+                // The value the host passed in, not the URL derived from it.
+                await this.$wire[method](entry.value);
+            }
+        },
+
+        // ------------------------------------------------------ preview fit
+
+        /**
+         * Size the box to the picture.
+         *
+         * Only for a plain uploader without an explicit height. The ceiling
+         * comes from --af-preview-max-height so a tall portrait does not take
+         * over the page.
+         */
+        onPreviewLoad(event) {
+            if (!this.options.autoHeight || this.multiple) return;
+
+            const image = event.target;
+            const dropzone = this.$root.querySelector(".af-dropzone");
+
+            if (!dropzone || !image.naturalWidth || !image.naturalHeight) return;
+
+            dropzone.style.aspectRatio = `${image.naturalWidth} / ${image.naturalHeight}`;
+            dropzone.classList.add("af-auto-height");
+        },
+
+        onPreviewError() {
+            // A saved URL that no longer resolves falls back to the file icon.
+            if (this.files[0]) this.files[0].preview = null;
+        },
+
+        resetAutoHeight() {
+            const dropzone = this.$root.querySelector(".af-dropzone");
+            if (!dropzone) return;
+
+            dropzone.style.aspectRatio = "";
+            dropzone.classList.remove("af-auto-height");
         },
 
         /** Build display entries for values already persisted server-side. */
@@ -541,10 +915,15 @@ export function createUploader(options, entangled = null) {
 
                     if (!url) return null;
 
+                    // Livewire serialises a temporary upload as
+                    // "livewire-file:<hash>". It names nothing displayable.
+                    if (typeof url === "string" && /^livewire-files?:/.test(url)) return null;
+
                     // A bare Livewire temp hash is not addressable as a URL.
                     const isTempHash = typeof url === "string" && !url.includes("/") && /^[a-z0-9-]{20,}\./i.test(url);
 
                     return {
+                        existing: false,
                         name: decodeURIComponent(String(url).split("/").pop() || "File"),
                         size: "",
                         kind: fileKind(url),
@@ -575,6 +954,48 @@ export function createUploader(options, entangled = null) {
             clearTimeout(this.messageTimer);
             this.message = "";
             this.messageTone = "";
+        },
+
+        /**
+         * The real reason an upload failed.
+         *
+         * Livewire calls the error callback with no arguments, but it does put
+         * the server's validation message into the component's error bag,
+         * which the marker sibling mirrors. That message is the most precise
+         * thing available, so it wins; after it, being offline; after that,
+         * the causes Livewire cannot distinguish.
+         */
+        async failureReason(error) {
+            if (error && (typeof error === "string" || error.message)) return this.errorText(error);
+
+            // Give Livewire's morph of the marker a moment to land.
+            for (let attempt = 0; attempt < 5; attempt++) {
+                const message = this.serverError();
+                if (message) return message;
+
+                await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+
+            if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                return "You're offline. Reconnect and try again.";
+            }
+
+            return "The upload didn't reach the server. The connection may have dropped, the file may be over the web server's size limit, or the page may have been open too long — try again, or reload the page.";
+        },
+
+        marker() {
+            return this.$root.parentElement?.querySelector(`[data-uploader-sync="${this.id}"]`) || null;
+        },
+
+        serverError() {
+            const message = (this.marker()?.dataset.error || "").trim();
+
+            // Livewire's generic "The x failed to upload." means the request
+            // itself failed (connection, 413, expired session, 500) rather
+            // than validation — the fallback below explains that better.
+            if (/failed to upload\.?$/i.test(message)) return null;
+
+            return message || null;
         },
 
         errorText(error) {

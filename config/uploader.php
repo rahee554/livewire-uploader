@@ -57,6 +57,15 @@ return [
         'preview' => true,
         'variant' => 'plain',      // plain | squared | rect | circled | inline
         'label' => 'Drop file or click',
+        'replace_label' => 'Replace',
+
+        // Click a picture (or its expand button) to view it full screen, with
+        // zoom, pan, swipe and arrow-key navigation through a gallery.
+        'lightbox' => true,
+
+        // How a picture fills the box: contain shows all of it, cover fills
+        // and crops. Null means contain, except round shapes, which cover.
+        'fit' => null,
 
         // Show "1.4 MB -> 220 KB (-84%)" under the filename when the browser
         // shrank the image before uploading. Off by default; switch it on per

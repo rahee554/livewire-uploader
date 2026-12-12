@@ -112,3 +112,56 @@ export function assignFiles(input, files) {
     files.forEach((file) => transfer.items.add(file));
     input.files = transfer.files;
 }
+
+/**
+ * Why a browser could not decode an image, in words a person can act on.
+ *
+ * Decoding is what fails for a whole class of files rather than at random:
+ * only Safari reads HEIC/HEIF (the iPhone default), no browser reads TIFF,
+ * PSD or camera RAW, and anything else is a damaged or mislabelled file.
+ */
+export function unreadableReason(file) {
+    const extension = extensionOf(file?.name);
+    const type = String(file?.type || "").toLowerCase();
+
+    if (!file?.size) return "the file is empty";
+
+    if (["heic", "heif"].includes(extension) || /heic|heif/.test(type)) {
+        return "this browser can't read HEIC/HEIF photos (the iPhone camera format). Export it as JPG, or set the camera to \"Most Compatible\"";
+    }
+
+    if (["tif", "tiff"].includes(extension) || type === "image/tiff") {
+        return "browsers can't read TIFF images. Save it as JPG or PNG";
+    }
+
+    if (["psd", "ai", "eps", "indd", "xcf"].includes(extension) || /photoshop|postscript|illustrator/.test(type)) {
+        return `${extension.toUpperCase() || "this"} is a design file, not a viewable image. Export it as JPG or PNG`;
+    }
+
+    if (["raw", "cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"].includes(extension)) {
+        return "camera RAW files can't be read in a browser. Export it as JPG";
+    }
+
+    if (["avif", "jxl"].includes(extension)) {
+        return `this browser can't read ${extension.toUpperCase()} images. Try another browser, or save it as JPG or PNG`;
+    }
+
+    return `the file looks damaged, or isn't really a ${extension ? extension.toUpperCase() : "image"} file`;
+}
+
+/** Image formats that no mainstream browser can display. */
+const NON_WEB_EXTENSIONS = ["heic", "heif", "tif", "tiff", "psd", "ai", "eps", "raw", "cr2", "cr3", "nef", "arw", "dng", "orf", "rw2", "raf"];
+
+export function isNonWebFormat(file) {
+    return NON_WEB_EXTENSIONS.includes(extensionOf(file?.name)) || /heic|heif|tiff|photoshop/.test(String(file?.type || ""));
+}
+
+/** Marks an error as "the browser could not decode this image". */
+export class DecodeError extends Error {
+    constructor(file) {
+        super(`${file?.name || "This file"} can't be opened: ${unreadableReason(file)}.`);
+        this.name = "DecodeError";
+        this.code = "decode";
+        this.reason = unreadableReason(file);
+    }
+}

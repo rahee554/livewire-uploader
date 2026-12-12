@@ -13,7 +13,7 @@
  *    data-af-max-size, an attribute nothing ever wrote (AUDIT.md, HIGH-05).
  */
 
-import { extensionOf } from "./files.js";
+import { DecodeError, extensionOf, isNonWebFormat } from "./files.js";
 
 const MIME_BY_FORMAT = {
     webp: "image/webp",
@@ -59,7 +59,7 @@ function decodeViaImageElement(file) {
         };
         image.onerror = () => {
             URL.revokeObjectURL(url);
-            reject(new Error("The image could not be decoded."));
+            reject(new DecodeError(file));
         };
         image.src = url;
     });
@@ -114,10 +114,33 @@ export async function transcode(file, options = {}) {
     const targetType = convert ? MIME_BY_FORMAT[convert] : file.type;
 
     if (!targetType || !canEncode(targetType)) {
+        // GIF, AVIF and friends simply pass through. Formats no browser can
+        // show (HEIC, TIFF, PSD, RAW) pass through too, but say so: the file
+        // will reach the server without a preview and unoptimised.
+        if (isNonWebFormat(file)) {
+            const label = extensionOf(file.name).toUpperCase() || "This format";
+            file.afNote = `Sent as-is: ${label} can't be optimised in the browser, and most browsers can't preview it.`;
+        }
+
         return file;
     }
 
-    const bitmap = await decode(file);
+    let bitmap;
+
+    try {
+        bitmap = await decode(file);
+    } catch (error) {
+        if (error?.code !== "decode") throw error;
+
+        // Optimising is a nicety, not a requirement: send the original and
+        // say why it was left alone. The server still validates it, and
+        // rejecting a perfectly good HEIC because this browser can't draw it
+        // is what made uploads fail "for some files but not others".
+        file.afNote = `Sent unoptimised: ${error.reason}.`;
+
+        return file;
+    }
+
     const scaled = fitWithin(bitmap.width, bitmap.height, maxWidth, maxHeight);
 
     const needsResize = scaled.width !== bitmap.width || scaled.height !== bitmap.height;

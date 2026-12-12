@@ -76,6 +76,24 @@
         .theme-bar code { padding: 1px 5px; border-radius: 4px; background: rgba(127,127,127,.18); }
 
         .slots { display: grid; gap: 10px; grid-template-columns: repeat(3, 1fr); }
+
+        .sim { margin: 0 0 24px; }
+        .sim-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; font-size: 12px; }
+        .sim-row strong { min-width: 70px; opacity: .6; font-weight: 600; }
+        .sim-row label { display: inline-flex; align-items: center; gap: 6px; }
+        .sim-row select { font: inherit; padding: 4px 6px; border-radius: 6px; border: 1px solid #cfd6e2; background: transparent; color: inherit; }
+        .sim-log {
+            margin: 12px 0 0;
+            min-height: 64px;
+            max-height: 180px;
+            overflow: auto;
+            padding: 8px 10px;
+            font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+            background: #0f172a;
+            color: #cbd5e1;
+            border-radius: 8px;
+            white-space: pre-wrap;
+        }
     </style>
 </head>
 <body>

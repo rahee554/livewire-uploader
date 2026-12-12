@@ -1,38 +1,27 @@
 {{--
-    Icon for the current file's kind, chosen from files[0].kind.
+    Icon for the current file: one page shape, tinted by kind, with a small
+    symbol for the kind and the real extension on a badge.
 
-    Kept in its own partial so the dropzone markup stays readable. Every branch
-    is an Alpine <template>, so exactly one renders.
+    The extension is HTML text rather than glyphs drawn into the SVG, so it is
+    always legible and never clipped (the old PDF icon read "PD"). The colour
+    comes from the .af-kind-* class on the parent. Symbols use x-show: a
+    <template> inside <svg> is not a real template, so x-if cannot work there.
 --}}
+<span class="af-file-glyph">
+    <svg viewBox="0 0 40 48" aria-hidden="true">
+        <path class="af-glyph-page" d="M8 1.5h18.5L38.5 13.5V42a4.5 4.5 0 0 1-4.5 4.5H8A4.5 4.5 0 0 1 3.5 42V6A4.5 4.5 0 0 1 8 1.5z" />
+        <path class="af-glyph-fold" d="M26.5 1.5V9a4.5 4.5 0 0 0 4.5 4.5h7.5" />
 
-<template x-if="files[0]?.kind === 'pdf'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm-1 2l5 5h-5V4zM8.5 17.5v-4h1.25c1.1 0 2 .67 2 1.5s-.9 1.5-2 1.5H9.5v1.5h-1zm1-2.5h.25c.55 0 1-.22 1-.5s-.45-.5-1-.5H9.5v1zm3.5 2.5v-4h1.5c1.38 0 2.5.9 2.5 2s-1.12 2-2.5 2H13zm1-3v2h.5c.83 0 1.5-.45 1.5-1s-.67-1-1.5-1H14z"/></svg>
-</template>
+        <g class="af-glyph-symbol">
+            <path x-show="files[0]?.kind === 'image'" d="M12 28l5-6 4 4.5 3-3.5 5 5H12z M24.5 18.5a2 2 0 1 1-4 0a2 2 0 0 1 4 0z" />
+            <path x-show="files[0]?.kind === 'video'" d="M17 17.5v11l9-5.5z" />
+            <path x-show="files[0]?.kind === 'audio'" d="M23 15v9.2a3 3 0 1 1-2-2.8V17l-4 1v8.2a3 3 0 1 1-2-2.8V16.5z" />
+            <path x-show="files[0]?.kind === 'sheet'" d="M12 16h16v12H12z M12 20h16 M12 24h16 M19 16v12" fill="none" stroke="currentColor" stroke-width="1.6" />
+            <path x-show="files[0]?.kind === 'slide'" d="M12 16.5h16v10H12z M20 26.5v3 M16.5 29.5h7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+            <path x-show="files[0]?.kind === 'archive'" d="M18 9h3v3h-3z M21 12h3v3h-3z M18 15h3v3h-3z M21 18h3v3h-3z M18 22h6v6h-6z" />
+            <path x-show="!['image', 'video', 'audio', 'sheet', 'slide', 'archive'].includes(files[0]?.kind)" d="M12 18h16 M12 22.5h16 M12 27h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+        </g>
+    </svg>
 
-<template x-if="files[0]?.kind === 'video'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17 10.5V7a1 1 0 00-1-1H4a1 1 0 00-1 1v10a1 1 0 001 1h12a1 1 0 001-1v-3.5l4 4v-11l-4 4z"/></svg>
-</template>
-
-<template x-if="files[0]?.kind === 'audio'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1014 17V7h4V3h-6z"/></svg>
-</template>
-
-<template x-if="files[0]?.kind === 'image'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"/></svg>
-</template>
-
-<template x-if="files[0]?.kind === 'sheet'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 12h3v2H8v-2zm5 0h3v2h-3v-2zm-5 4h3v2H8v-2zm5 0h3v2h-3v-2z"/></svg>
-</template>
-
-<template x-if="files[0]?.kind === 'archive'">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 6h-8l-2-2H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2zm-9 4h2v2h-2v-2zm0 3h2v2h-2v-2zm0 3h2v2h-2v-2z"/></svg>
-</template>
-
-<template x-if="['doc', 'slide'].includes(files[0]?.kind)">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm4 18H6V4h7v5h5v11zM8 12h8v2H8v-2zm0 4h8v2H8v-2z"/></svg>
-</template>
-
-<template x-if="!['pdf', 'video', 'audio', 'image', 'sheet', 'archive', 'doc', 'slide'].includes(files[0]?.kind)">
-    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8l-6-6zm4 18H6V4h7v5h5v11z"/></svg>
-</template>
+    <span class="af-file-badge" x-text="badgeFor(files[0])"></span>
+</span>
