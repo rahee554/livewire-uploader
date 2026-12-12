@@ -3,7 +3,7 @@
     "description": "A Livewire file uploader with a built-in image editor, client-side re-encoding and per-instance isolation.",
     "keywords": ["laravel", "livewire", "upload", "uploader", "cropper", "image", "alpine"],
     "license": "MIT",
-    "version": "0.5.2",
+    "version": "0.5.3",
     "authors": [
         {
             "name": "ArtFlow Studio"

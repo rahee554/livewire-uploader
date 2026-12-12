@@ -20,7 +20,7 @@ class FileUploaderServiceProvider extends ServiceProvider
     public const ASSET_PATH = 'vendor/af-uploader';
 
     /** Package release; kept equal to composer.json's "version" by a test. */
-    public const VERSION = '0.5.2';
+    public const VERSION = '0.5.3';
 
     /**
      * The contract between the Blade view and uploader.js — which getters and
