@@ -1595,3 +1595,14 @@
 @keyframes af-lb-from-right { from { opacity: 0; transform: translateX(32px); } }
 @keyframes af-lb-from-left { from { opacity: 0; transform: translateX(-32px); } }
 @keyframes af-lb-spin { to { transform: rotate(360deg); } }
+
+/* Shown in place of an uploader whose view and script come from different releases. */
+.af-stale-notice {
+    margin: 0;
+    padding: 0.75rem 1rem;
+    border: 1px dashed var(--af-border, #cbd5e1);
+    border-radius: var(--af-radius, 0.75rem);
+    color: var(--af-muted, #64748b);
+    font-size: 0.875rem;
+    line-height: 1.4;
+}

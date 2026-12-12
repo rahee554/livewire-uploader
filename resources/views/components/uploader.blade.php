@@ -109,7 +109,7 @@
     {{ $attributes->only('class')->merge(['class' => 'af-uploader-wrapper']) }}
     wire:key="{{ $instanceId }}"
     wire:ignore
-    x-data="afUploader({{ Js::from($config) }}{{ $entangle ? ', '.$entangle : '' }})"
+    x-data="{{ \ArtflowStudio\FileUploader\FileUploaderServiceProvider::alpineData($config, $entangle ?: null) }}"
     x-cloak
 >
     {{-- Sits outside the dropzone so clicking it never reaches the picker. --}}

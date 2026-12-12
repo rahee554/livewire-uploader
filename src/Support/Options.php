@@ -2,6 +2,7 @@
 
 namespace ArtflowStudio\FileUploader\Support;
 
+use ArtflowStudio\FileUploader\FileUploaderServiceProvider;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Support\Facades\Storage;
 
@@ -48,6 +49,7 @@ final class Options
         return [
             'id' => $id,
             'model' => $model,
+            'api' => FileUploaderServiceProvider::CLIENT_API,
 
             // Page-wide, but carried on every instance so the first uploader
             // to initialise can start theme syncing without extra plumbing.

@@ -4,6 +4,41 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
+## [0.5.1] — 2026-12-12
+
+### Fixed
+
+- **Stale modules after an upgrade.** Only `uploader.js` and `uploader.css`
+  carried a `?id=` version; the modules `uploader.js` imported (controller,
+  file helpers, transcoder, theme) and the lazy editor and lightbox were
+  fetched at bare URLs. Browsers and CDNs (Cloudflare's 4-hour `max-age`) kept
+  serving the old controller beside the new view, throwing "showingExisting /
+  canClear / canAddMore / badgeFor / canReplace / canPreview is not defined"
+  and breaking the uploader. The JS is now one esbuild bundle in `dist/js`:
+  the entry is versioned by a hash of its contents, and the editor, lightbox
+  and shared code are chunks named by their own content hash. No CDN purge is
+  needed after an upgrade.
+- `?id=` is now a content hash rather than the mtime (deploys reset mtimes),
+  and falls back to the package version when a file is unpublished.
+
+### Changed
+
+- `af-uploader:publish` always overwrites, warns when `public/vendor/af-uploader`
+  differed from the package, and refuses a target linked back into the package.
+- The assets are also published under Laravel's `laravel-assets` tag, so apps
+  that run it on `composer update` stay current without a manual step.
+
+### Added
+
+- A guard for mismatched releases. The view checks the client API the loaded
+  script announces (`FileUploaderServiceProvider::CLIENT_API`); on a mismatch
+  either side shows a short notice in place of the uploader and logs one
+  message — "af-uploader: stale assets, republish and clear cache" — instead
+  of an Alpine error for every missing name.
+- `AssetVersioningTest` renders `@afUploaderAssets`, walks the published module
+  graph, and fails on any URL without a version.
+- CI checks that the committed `dist/` matches a fresh build.
+
 ## [0.5.0] — 2026-12-12
 
 ### Added

@@ -8,76 +8,117 @@ use Illuminate\Support\Facades\File;
 use SplFileInfo;
 
 /**
- * Compares every packaged asset against what is sitting in public/ and
- * republishes when they differ.
+ * Copies the packaged CSS and the built JS into public/vendor/af-uploader.
  *
- * The command it replaces hardcoded a seven-file manifest — including three
- * modules that had already been deleted — so it silently stopped covering the
- * real asset set (AUDIT.md, section 6). This one walks the directory instead.
+ * It always overwrites. Skipping files that "looked" current is how a stale
+ * controller came to be served beside a newer view, so the comparison is only
+ * used to warn about what was out of date before the copy.
  */
 class PublishAssetsCommand extends Command
 {
     protected $signature = 'af-uploader:publish
-                            {--force : Republish even when every file already matches}';
+                            {--force : Accepted for compatibility; assets are always overwritten}';
 
     protected $description = 'Publish the AF Uploader CSS and JS into public/vendor/af-uploader';
 
     public function handle(): int
     {
-        $source = Provider::packagedAssetPath();
-        $target = public_path(Provider::ASSET_PATH);
+        $expected = [];
 
-        $expected = $this->collect($source.'/css', 'css')
-            + $this->collect($source.'/js', 'js');
+        foreach (Provider::publishableAssets() as $source => $target) {
+            $expected += $this->collect($source, basename($target));
+        }
 
         if ($expected === []) {
-            $this->components->error("No packaged assets found under {$source}.");
+            $this->components->error('No packaged assets found under '.Provider::packagedAssetPath().'.');
 
             return self::FAILURE;
         }
 
-        $missing = [];
-        $stale = [];
+        $target = public_path(Provider::ASSET_PATH);
 
-        foreach ($expected as $relative => $absolute) {
-            $published = $target.'/'.$relative;
-
-            if (! File::exists($published)) {
-                $missing[] = $relative;
-            } elseif (md5_file($absolute) !== md5_file($published)) {
-                $stale[] = $relative;
-            }
-        }
-
-        $this->components->info(sprintf(
-            '%d asset(s) checked — %d missing, %d outdated.',
-            count($expected),
-            count($missing),
-            count($stale),
-        ));
-
-        foreach ([...$missing, ...$stale] as $file) {
-            $this->components->twoColumnDetail($file, in_array($file, $missing, true) ? 'missing' : 'outdated');
-        }
-
-        if ($missing === [] && $stale === [] && ! $this->option('force')) {
-            $this->components->success('Assets are up to date.');
+        if ($this->linkedToSource($target)) {
+            $this->components->warn(Provider::ASSET_PATH.' is linked to the package itself; nothing to copy. Use `npm run watch -- --copy-to=...` instead of links.');
 
             return self::SUCCESS;
         }
 
-        $this->callSilently('vendor:publish', [
-            '--tag' => 'af-uploader-assets',
-            '--force' => true,
-        ]);
+        [$missing, $outdated] = $this->compare($expected, $target);
 
-        // Anything left over from a previous layout would still be served, so
-        // report it rather than deleting files we did not put there.
+        if ($outdated !== []) {
+            $this->components->warn(sprintf(
+                '%s differed from the installed package (%d outdated, %d missing). Browsers may have been served the old files.',
+                Provider::ASSET_PATH,
+                count($outdated),
+                count($missing),
+            ));
+
+            foreach ($outdated as $file) {
+                $this->components->twoColumnDetail($file, 'outdated');
+            }
+        }
+
+        File::ensureDirectoryExists($target);
+
+        foreach ($expected as $relative => $absolute) {
+            $destination = $target.'/'.$relative;
+
+            File::ensureDirectoryExists(dirname($destination));
+            File::copy($absolute, $destination);
+        }
+
         $this->reportOrphans($target, array_keys($expected));
 
-        $this->components->success('Assets published to '.Provider::ASSET_PATH.'.');
+        $this->components->info(sprintf('Published %d file(s) to %s.', count($expected), Provider::ASSET_PATH));
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Whether the published folder (or one of its css / js folders) is a
+     * link back into the package. Copying would then write each file onto
+     * itself, which truncates it.
+     */
+    private function linkedToSource(string $target): bool
+    {
+        $sources = array_filter([
+            realpath(Provider::packagedAssetPath().'/dist'),
+            realpath(Provider::packagedAssetPath().'/resources'),
+        ]);
+
+        foreach ([$target, $target.'/css', $target.'/js'] as $path) {
+            $real = realpath($path);
+
+            foreach ($real === false ? [] : $sources as $source) {
+                if ($real === $source || str_starts_with($real, $source.DIRECTORY_SEPARATOR)) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, string>  $expected
+     * @return array{0: list<string>, 1: list<string>} [missing, outdated]
+     */
+    private function compare(array $expected, string $target): array
+    {
+        $missing = [];
+        $outdated = [];
+
+        foreach ($expected as $relative => $absolute) {
+            $published = $target.'/'.$relative;
+
+            if (! is_file($published)) {
+                $missing[] = $relative;
+            } elseif (md5_file($absolute) !== md5_file($published)) {
+                $outdated[] = $relative;
+            }
+        }
+
+        return [$missing, $outdated];
     }
 
     /**
@@ -101,34 +142,42 @@ class PublishAssetsCommand extends Command
     }
 
     /**
+     * Files in the published folder the package no longer ships.
+     *
+     * Reported, not deleted. Older chunks are summarised rather than listed:
+     * they are unreferenced by the new entry, but a page opened before the
+     * deploy may still lazy-load one, so they are safe to keep for a while.
+     *
      * @param  list<string>  $expected
      */
     private function reportOrphans(string $target, array $expected): void
     {
-        if (! File::isDirectory($target)) {
-            return;
-        }
-
         $orphans = [];
+        $oldChunks = 0;
 
         /** @var SplFileInfo $file */
         foreach (File::allFiles($target) as $file) {
             $relative = str_replace('\\', '/', $file->getRelativePathname());
 
-            if (! in_array($relative, $expected, true)) {
-                $orphans[] = $relative;
+            if (in_array($relative, $expected, true)) {
+                continue;
+            }
+
+            if (str_starts_with($relative, 'js/chunks/')) {
+                $oldChunks++;
+            } else {
+                $orphans[] = Provider::ASSET_PATH.'/'.$relative;
             }
         }
 
-        if ($orphans === []) {
-            return;
+        if ($orphans !== []) {
+            $this->newLine();
+            $this->components->warn('These files are no longer part of the package and can be deleted:');
+            $this->components->bulletList($orphans);
         }
 
-        $this->newLine();
-        $this->components->warn('These files are no longer part of the package and can be deleted:');
-
-        foreach ($orphans as $orphan) {
-            $this->components->bulletList([Provider::ASSET_PATH.'/'.$orphan]);
+        if ($oldChunks > 0) {
+            $this->components->info("{$oldChunks} chunk(s) from an earlier release kept in js/chunks for pages opened before this deploy; delete them whenever you like.");
         }
     }
 }

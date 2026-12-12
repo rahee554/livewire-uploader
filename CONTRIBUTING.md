@@ -54,8 +54,15 @@ on top of it than inside it.
 git clone https://github.com/rahee554/livewire-uploader.git
 cd livewire-uploader
 composer install
+npm install
+npm run build
 composer test
 ```
+
+`resources/js` and `resources/css` are the sources; `npm run build` bundles
+them into `dist/`, which is what the package publishes and what is committed —
+users never run a build. Rebuild and commit `dist/` with every JS or CSS
+change (CI checks it is current).
 
 The suite runs on [Orchestra Testbench](https://packages.tools/testbench) — no
 host application required.
@@ -77,31 +84,20 @@ php artisan storage:link
 ```
 
 Composer symlinks the package, so PHP and Blade edits are live. The CSS and JS
-are served from the app's `public/vendor/af-uploader`, which is a *copy* — either
-re-publish after every change:
+are served from the app's `public/vendor/af-uploader`, which is a *copy* of
+`dist/`. Keep it current while you work by running the watcher from the package
+and pointing it at the app:
 
 ```bash
-php artisan af-uploader:publish --force
+npm run watch -- --copy-to=../your-app/public/vendor/af-uploader
 ```
 
-or, better, link those two folders back to your clone once and forget about it:
+Every rebuild is mirrored into the app. Do **not** symlink or junction that
+folder back into the package: `composer update` in the app publishes assets
+(the `laravel-assets` tag), and copying files onto themselves through a link
+truncates them. `af-uploader:publish` refuses a linked target for that reason.
 
-```bash
-# macOS / Linux, from the app root
-mkdir -p public/vendor/af-uploader
-ln -s ../../../../livewire-uploader/resources/css public/vendor/af-uploader/css
-ln -s ../../../../livewire-uploader/resources/js  public/vendor/af-uploader/js
-```
-
-```powershell
-# Windows (junctions need no admin rights), from the app root
-New-Item -ItemType Directory -Force public\vendor\af-uploader
-New-Item -ItemType Junction -Path public\vendor\af-uploader\css -Target ..\livewire-uploader\resources\css
-New-Item -ItemType Junction -Path public\vendor\af-uploader\js  -Target ..\livewire-uploader\resources\js
-```
-
-Add `/public/vendor/af-uploader` to the app's `.gitignore` so the links are never
-committed.
+Add `/public/vendor/af-uploader` to the app's `.gitignore`.
 
 Then open `/af-uploader/testbed` — every configuration the component supports on
 one page. Add a panel there for whatever you are working on; it is the fastest
@@ -142,6 +138,7 @@ Before calling a visual change done, look at it in:
 ### Before opening a pull request
 
 ```bash
+npm run build    # if you touched resources/js or resources/css; commit dist/
 composer lint    # Pint, the same style Laravel uses
 composer test
 ```
@@ -174,8 +171,10 @@ not add comments that restate the code.
 - The browser checks are a convenience. `Support/UploadValidator` is the
   enforcement boundary, and anything reachable from the browser must assume its
   arguments are hostile.
-- `resources/js` is plain ES modules with no build step. Keep it that way — the
-  package should stay installable with `composer require` and nothing else.
+- `resources/js` is plain ES modules; esbuild bundles it into `dist/` so that
+  every URL the browser fetches is versioned. The package must stay installable
+  with `composer require` alone, so `dist/` is committed and runtime code takes
+  no npm dependencies.
 - The uploader is one Alpine component that owns its input for its whole
   lifetime. Adding a second thing that listens on the same element is how the
   previous version accumulated most of its bugs; `AUDIT.md` has the details.
@@ -203,11 +202,13 @@ other. `tests/Unit/SkillFilesTest.php` fails if they drift.
 
 ## Releasing
 
-1. Bump `version` in `composer.json`.
+1. Bump `version` in `composer.json` and `VERSION` in
+   `FileUploaderServiceProvider` (a test keeps them equal).
 2. Move the notes into a dated section of `docs/CHANGELOG.md`.
-3. `composer lint && composer test`.
-4. Tag `vX.Y.Z` on `main` and push the tag; Packagist picks it up.
-5. Remind users in the release notes to run `php artisan af-uploader:publish --force`.
+3. `npm run build && composer lint && composer test`, and commit `dist/`.
+4. Tag `X.Y.Z` (no `v`, matching earlier tags) on `main` and push both:
+   `git push origin main --tags`. Packagist only sees a release once its tag is
+   on GitHub.
 
 ---
 

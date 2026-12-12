@@ -1,0 +1,13 @@
+{
+    "name": "artflow-studio-uploader-assets",
+    "private": true,
+    "type": "module",
+    "description": "Builds dist/js for artflow-studio/uploader. Consumers never run this; dist/ is committed.",
+    "scripts": {
+        "build": "node build.mjs",
+        "watch": "node build.mjs --watch"
+    },
+    "devDependencies": {
+        "esbuild": "^0.28.2"
+    }
+}

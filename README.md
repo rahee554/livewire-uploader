@@ -54,6 +54,25 @@ Add the assets to your layout `<head>`:
 @afUploaderAssets
 ```
 
+### Upgrading and caching
+
+The published files follow the installed release by themselves: they are also
+registered under Laravel's `laravel-assets` tag, which new Laravel apps publish
+on every `composer update`. If your app's `composer.json` lacks that
+`post-update-cmd`, run `php artisan af-uploader:publish` after upgrading.
+
+**No Cloudflare or CDN purge is needed after an upgrade** (from 0.5.1 on). The
+script is a single bundle loaded as `uploader.js?id=<hash of its contents>`, and
+everything it loads later (the editor, the lightbox, shared code) lives in
+files named by their own content hash. A new release means new URLs, so a cache
+can never pair a new view with an old script. Long `max-age` headers are safe.
+
+If a page ever does end up with a view and a script from different releases (a
+page cache serving old HTML, or views published to `resources/views/vendor`
+and never refreshed), the uploader shows a short notice instead of breaking,
+and the console says once: `af-uploader: stale assets, republish and clear
+cache`.
+
 Add the trait to any Livewire component that holds an upload:
 
 ```php
@@ -443,7 +462,7 @@ saved-file pattern, storing uploads, and diagnosing failed uploads.
 | Command | Purpose |
 | --- | --- |
 | `af-uploader:install` | Publish assets and print the setup steps. |
-| `af-uploader:publish` | Re-publish CSS and JS. Run after every package upgrade. |
+| `af-uploader:publish` | Copy the CSS and JS into `public/vendor/af-uploader`, always overwriting, and warn about anything that was out of date. |
 
 ---
 
@@ -457,7 +476,7 @@ Two things need attention:
 
 1. **Re-publish the assets.** The layout changed from `css/main.css` +
    `js/index.js` to `css/uploader.css` + `js/uploader.js`.
-   `php artisan af-uploader:publish --force` reports the stale files.
+   `php artisan af-uploader:publish` reports the stale files.
 2. **`auto-upload="false"` now works.** It never did before, so any uploader
    that passed it will start waiting for the button.
 

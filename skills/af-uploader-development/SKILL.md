@@ -14,11 +14,18 @@ image", or "can't be decoded".
 
 ## Setup checklist
 
-1. `@afUploaderAssets` in the layout `<head>` (CSS + an ES module).
+1. `@afUploaderAssets` in the layout `<head>` (CSS + one bundled ES module,
+   both versioned by content hash; lazy chunks carry hashes in their names, so
+   no CDN purge is ever needed).
 2. The Livewire component uses `ArtflowStudio\FileUploader\Concerns\WithUploader`
    (it already includes Livewire's `WithFileUploads`; do not add both).
 3. `php artisan storage:link` when files go to the `public` disk.
-4. After upgrading the package: `php artisan af-uploader:publish --force`.
+4. After upgrading the package: `php artisan af-uploader:publish` (always
+   overwrites). Apps that run `vendor:publish --tag=laravel-assets` on
+   `composer update` get this automatically. A console message
+   "af-uploader: stale assets, republish and clear cache" means the page's view
+   and script come from different releases: republish, `php artisan view:clear`,
+   and republish any views copied into `resources/views/vendor/af-uploader`.
 
 ## The canonical pattern: a field that may already have a file
 
