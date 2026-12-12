@@ -4,7 +4,7 @@ All notable changes to `artflow-studio/uploader` are recorded here.
 
 ---
 
-## [Unreleased]
+## [0.5.4] — 2026-12-12
 
 ### Added
 
